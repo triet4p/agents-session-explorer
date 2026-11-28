@@ -15,16 +15,18 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Prepared release: [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0). The tag and assets below are prepared from this source snapshot and are **not published yet**; the download steps apply once the release is live.
-* Latest published release: [v0.9.0](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.9.0), with `ase-0.9.0-windows-x64.zip`; it does not contain this snapshot's features.
+* Release line for this source snapshot: [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it, then verify before running.
+* Earlier published release: [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; it does not contain this snapshot's documentation and version-metadata changes.
 
 | Asset | Contents |
 |---|---|
-| [`ase-0.10.0-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.0/ase-0.10.0-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
-| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.0/SHA256SUMS.txt) | SHA-256 of the archive and its members |
+| [`ase-0.10.1-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.1/ase-0.10.1-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
+| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.1/SHA256SUMS.txt) | SHA-256 of the archive and its members |
 
-The `v0.10.0` assets are prepared from this source snapshot and are not live before
-the release is tagged and uploaded. The `v0.7.0` archive remains available; it
+Use both assets from the release page for the version you intend to run. The
+release page is authoritative for publication state; verify the SHA-256 of the
+archive before extraction instead of inferring trust from a link. The earlier
+`v0.10.0` and `v0.7.0` archives remain on their own release pages; `v0.7.0`
 predates the project `LICENSE` and the `--text` modes.
 
 Requirements:
@@ -45,16 +47,16 @@ the bytes equal the published reference, not who produced them.
 ### Verify, extract and run
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\ase-0.10.0-windows-x64.zip'
+$zip = Join-Path $HOME 'Downloads\ase-0.10.1-windows-x64.zip'
 $sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets first
 
-$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.10.0-windows-x64.zip').Line -split '\s+')[0]
+$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.10.1-windows-x64.zip').Line -split '\s+')[0]
 $actual   = ((certutil -hashfile $zip SHA256)[1] -replace ' ', '').ToLowerInvariant()
 if ($actual -ne $expected.ToLowerInvariant()) {
     throw "STOP: archive SHA-256 mismatch. Do not extract or run."
 }
 
-$dest = Join-Path $HOME 'ase-0.10.0'
+$dest = Join-Path $HOME 'ase-0.10.1'
 New-Item -ItemType Directory -Path $dest | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipFile = [System.IO.Compression.ZipFile]::OpenRead($zip)
@@ -132,7 +134,7 @@ using `.\target\release\ase.exe` instead of the downloaded `$ase`.
 
 ### Daily fixture lookup
 
-The JSON quick start above is unchanged in `v0.10.0`. The `--text` modes
+The JSON quick start above is unchanged in `v0.10.1`. The `--text` modes
 described here and in the next two sections were introduced in `v0.8.0`; JSON output and
 the `open_args.flags` contract stay the same for automation. Work from a fixture
 in a workspace-local directory whose path contains a space, and always give the
@@ -411,10 +413,10 @@ Requirements:
 - Rust 1.91.1 or newer with the `x86_64-pc-windows-msvc` target, plus the MSVC
   linker and Windows SDK from Visual Studio Build Tools (Windows), or the platform
   C toolchain for other targets.
-- Git, to fetch the tagged source. The `v0.10.0` tag is not live yet; before publication, build from this source snapshot instead of cloning the tag.
+- Git, to fetch tagged source when the tag exists; otherwise build from this source snapshot.
 
 ```bash
-git clone --branch v0.10.0 https://github.com/triet4p/agents-session-explorer.git
+git clone --branch v0.10.1 https://github.com/triet4p/agents-session-explorer.git
 cd agents-session-explorer
 cargo build --release --locked --target x86_64-pc-windows-msvc
 # Windows output: target\x86_64-pc-windows-msvc\release\ase.exe
@@ -425,7 +427,7 @@ release evidence. `zstd` and SQLite C sources are compiled into the binary, so t
 C toolchain is required at build time but no extra DLLs are needed at runtime
 beyond the Windows system components and `VCRUNTIME140.dll`.
 
-The release candidate is built from the `v0.10.0` source snapshot with path remapping
+A Windows x64 release archive is prepared from its tagged source snapshot with path remapping
 (`--remap-path-prefix` for Rust; `/pathmap` for the MSVC C compiler) so the image
 does not embed the build host's source paths. The build is repeatable in procedure
 but not byte-for-byte reproducible: PE timestamps and PDB identity differ between
@@ -654,8 +656,8 @@ removing `ase`.
 ## License
 
 This project is licensed under the [MIT License](LICENSE), with copyright held by
-Le Minh Triet (2026). The `v0.10.0` source tree carries that `LICENSE`, which is
-included in the release archive. The earlier `v0.7.0` tag and archive remain as
+Le Minh Triet (2026). This source tree carries that `LICENSE`, which is included
+in release archives built from it. The earlier `v0.7.0` tag and archive remain as
 released, without a project license file.
 
 Third-party components keep their own licenses. `THIRD_PARTY_NOTICES.txt`, also

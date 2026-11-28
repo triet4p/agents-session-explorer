@@ -6,6 +6,8 @@
 
 **Cập nhật trạng thái hiện tại (2026-11-28):** `v0.9.0` đã phát hành từ tag cùng tên (`884a038e`), asset `ase-0.9.0-windows-x64.zip` (unsigned, kèm `SHA256SUMS.txt`) với 4 thành viên phẳng (`ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt`). Build từ snapshot sạch Sprint 13, remap như §8, smoke help/fixture/index/search/open và probe A1–A7 trên EXE giải nén. Các giới hạn máy sạch/SmartScreen/nền tảng khác ở §1/§4 không đổi. §8 vẫn là bản ghi lịch sử của `v0.7.0`.
 
+**Cập nhật trạng thái hiện tại (2026-11-29):** `v0.10.0` đã phát hành từ tag cùng tên trên commit `82da2cc`, asset `ase-0.10.0-windows-x64.zip` (unsigned, kèm `SHA256SUMS.txt`). [Đóng gói/kiểm T11](../artifacts/sprint-14/ASE-S14-T11/summary-a1.md) đạt [review độc lập](../artifacts/sprint-14/ASE-S14-T11/review-c1-r1.md); [phát hành T12](../artifacts/sprint-14/ASE-S14-T12/summary-a1.md) đối chiếu tag/ref và asset tải lại. Build theo §8, giới hạn máy sạch/SmartScreen/nền tảng ở §1/§4 không đổi. Cập nhật 2026-11-28 ở trên là hồ sơ phát hành `v0.9.0` tại thời điểm đó.
+
 ## 1. Quyết định
 
 - Chủ dự án đã duyệt phát hành một asset binary Windows x64 cho `v0.7.0`, trên cơ sở bằng chứng build/đóng gói/diễn tập trên **máy build vật lý** với dữ liệu tổng hợp. Không có người nhận độc lập, không có máy sạch, không có VM snapshot.

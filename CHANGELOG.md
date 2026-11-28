@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+### Changed
+
+- Updated the workspace and crate versions to `0.10.1` for the patch snapshot and rewrote the README download instructions to use version-matched release links and verification steps that stay accurate before and after publication.
+
+### Fixed
+
+- Corrected stale release status in the README and project plan: `v0.10.0` is published and Sprint 14 packaging and publication are complete with linked evidence. `v0.10.1` is not claimed as published.
+
 ## [0.10.0] - 2026-11-29
 
 ### Added

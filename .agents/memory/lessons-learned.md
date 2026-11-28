@@ -30,3 +30,13 @@
 **Fix / workaround:** do not alias the FTS table in search SQL; use `bm25(fts_prose)`, `fts_prose MATCH ?` and `JOIN ... ON b.rowid = fts_prose.rowid`. Verify FTS behavior with a tiny fixture before benchmarking a full corpus.
 
 **Watch out for:** any search SQL that aliases an FTS5 virtual table; test the exact query on a fixture before benchmarking or publishing results.
+
+## [2026-11-29] Release README kept pre-publication wording after publication
+
+**Symptom:** After `v0.10.0` was published with its tag and assets, the product README still said they were "not published yet", pointed readers to `v0.9.0` as the latest release, and the plan still marked Sprint 14 as not started while T11/T12 evidence showed packaging and publication were complete.
+
+**Root cause:** Pre-release wording written for a candidate snapshot was treated as durable product text, and no documentation sync was tied to the later publication evidence; status claims about mutable external state (tag/assets/latest) were copied into multiple docs instead of pointing to the release page and verified evidence.
+
+**Fix / workaround:** Use version-matched release links and a statement that the release page is authoritative, so README instructions stay true before and after publication. Update plan/sprint statuses from the T11 review PASS and T12 publish summary, and never describe the next patch snapshot as published until its own release evidence exists.
+
+**Watch out for:** Any release candidate prepared before cutover: do not leave "not live yet", "latest published", or unchecked task statuses in product docs, and do not let a later version bump silently inherit the previous version's publication claim.

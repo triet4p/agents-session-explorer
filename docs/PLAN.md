@@ -4,15 +4,19 @@
 
 ## Sprint hiện tại
 
-**[Sprint 14 — Từ lệnh/lỗi hoặc hội thoại đến bằng chứng công việc](sprint-plans/sprint-14.md) — chưa bắt đầu; mục tiêu `v0.10.0`.** Chọn nhiều project/root tường minh; tìm trong chỉ mục rồi mở lại đúng snapshot; đọc ngữ cảnh quanh hit và lần từ phiên con đến cha, tới manh mối task có nhãn độ tin cậy. Sprint dựa trên phản hồi `v0.9.0`, chỉ nghiệm thu bằng fixture tổng hợp và máy build Windows, không dùng dữ liệu phiên thật.
+**[Sprint 14 — Từ lệnh/lỗi hoặc hội thoại đến bằng chứng công việc](sprint-plans/sprint-14.md) — hoàn tất và đã phát hành `v0.10.0`.** Chọn nhiều project/root tường minh; tìm trong chỉ mục rồi mở lại đúng snapshot; đọc ngữ cảnh quanh hit và lần từ phiên con đến cha, tới manh mối task có nhãn độ tin cậy. Sprint dựa trên phản hồi `v0.9.0`, chỉ nghiệm thu bằng fixture tổng hợp và máy build Windows, không dùng dữ liệu phiên thật. [Gói/kiểm T11](../artifacts/sprint-14/ASE-S14-T11/summary-a1.md) đạt [review độc lập](../artifacts/sprint-14/ASE-S14-T11/review-c1-r1.md); [phát hành T12](../artifacts/sprint-14/ASE-S14-T12/summary-a1.md) xác nhận ref, tag và asset tải lại.
 
-### Mốc dự kiến
+### Mốc đã hoàn tất
 
-- [ ] Chốt ranh giới lập chỉ mục nhiều root và chọn project từ index; sửa layout một project.
-- [ ] Mở rộng thêm tìm kiếm tool call/result opt-in, điều hướng ordinal và liên kết cha/con; giữ prose, xác minh snapshot, DAG và advisory claims.
-- [ ] Chuẩn bị và kiểm gói Windows x64 `v0.10.0` từ nguồn sạch đúng phiên bản; chỉ phát hành khi có quyền và gói đã đạt nghiệm thu.
+- [x] Chốt ranh giới lập chỉ mục nhiều root và chọn project từ index; sửa layout một project (T1–T4).
+- [x] Mở rộng thêm tìm kiếm tool call/result opt-in, điều hướng ordinal và liên kết cha/con; giữ prose, xác minh snapshot, DAG và advisory claims (T5–T8).
+- [x] Chuẩn bị, kiểm và phát hành gói Windows x64 `v0.10.0` từ nguồn sạch đúng phiên bản (T9–T12).
 
-Khi bắt đầu triển khai, hỏi chủ dự án về role theo từng task và quyền commit/checkpoint, push; tag/upload/phát hành cần quyền tương ứng. Plan không cấp các quyền đó.
+Quyền push/tag/publish đã được cấp riêng cho T12 theo [bằng chứng phát hành](../artifacts/sprint-14/ASE-S14-T12/summary-a1.md); quyền đó không tự áp dụng cho commit, tag hay asset của bản vá `0.10.1`.
+
+### Bản vá hiện tại
+
+Snapshot nguồn đang ở `0.10.1` (workspace, lock crate và changelog); đây là bản vá tài liệu/metadata, chưa có tag hay asset `v0.10.1` được phát hành. README dùng link và hướng dẫn theo phiên bản để đúng cả trước lẫn sau khi công bố. Không ghi `v0.10.1` là bản đã phát hành.
 
 ## Sprint 13 đã phát hành
 
@@ -52,7 +56,7 @@ Khi bắt đầu triển khai, hỏi chủ dự án về role theo từng task v
 
 **[Sprint 7 — P4 trao đổi bằng chứng](sprint-plans/sprint-7.md) hoàn tất:** export, verify, import verdict và đối chiếu skill/template chạy cục bộ trên pilot OMP đã ghim. Trích được bằng chứng cho 4/4 ứng viên; mở lại 19/19 bản ghi bằng chứng và xác minh 4/4 assertion đã nhận. [Deep review R2 PASS](../artifacts/sprint-7/ASE-S7-T6/reviews/ASE-S7-DEEP-R2.md). Phát hành trong [`v0.5.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.5.0).
 
-**Trạng thái phát hành:** [`v0.9.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.9.0) là bản có tag mới nhất. Asset `ase-0.9.0-windows-x64.zip` (unsigned, kèm `SHA256SUMS.txt`) gồm `ase.exe`, `README.md`, `LICENSE` MIT và `THIRD_PARTY_NOTICES.txt`; build từ đúng tag `884a038e` với `--locked` và đường dẫn build đã khử. So với `v0.8.0`, bản này hoàn thiện Sprint 13 (A1–A7) về nhất quán CLI và giữ nguyên JSON mặc định, exit code và hợp đồng bằng chứng. Phát hành dựa trên chấp nhận của chủ dự án đối với bằng chứng fixture/máy build; chưa kiểm máy Windows sạch, chưa ký. `v0.8.0` và archive của nó giữ nguyên như đã phát hành.
+**Trạng thái phát hành:** [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0) là bản phát hành gần nhất tính đến snapshot này. Asset `ase-0.10.0-windows-x64.zip` (unsigned, kèm `SHA256SUMS.txt`) gồm `ase.exe`, `README.md`, `LICENSE` MIT và `THIRD_PARTY_NOTICES.txt`; build từ đúng commit `82da2cc` với `--locked` và đường dẫn build đã khử. [T11 review PASS](../artifacts/sprint-14/ASE-S14-T11/review-c1-r1.md) và [T12 phát hành](../artifacts/sprint-14/ASE-S14-T12/summary-a1.md) đối chiếu ref, tag và asset tải lại. So với `v0.9.0`, bản này hoàn thiện Sprint 14 về nhiều root/layout, tool postings, điều hướng và chuỗi bằng chứng, giữ nguyên JSON mặc định, exit code và hợp đồng bằng chứng. Phát hành dựa trên chấp nhận của chủ dự án đối với bằng chứng fixture/máy build; chưa kiểm máy Windows sạch, chưa ký. `v0.9.0` và archive của nó giữ nguyên như đã phát hành. Bản vá `0.10.1` hiện chỉ là snapshot nguồn, chưa phát hành.
 
 **Đồng bộ toàn diện (chủ dự án duyệt):** viết lại vị trí `main` local để loại `artifacts/` nội bộ khỏi dòng public, giữ nguyên code, commit toàn bộ `docs/` hiện có, ignore scratch/build/evidence nội bộ; `git status` cuối phải sạch và đồng bộ với `origin/main`.
 
