@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-29
+
 ### Added
 
 - Added repeatable `ase index --omp-root DIR` in addition to `--codex-root DIR`; each OMP directory may be one project or a tree of projects. Every build now reports `source_selection` (`explicit` or `environment`), a per-root `sources` array (provider, root, status, found/files/duplicates/skipped reparse entries) and the totals `duplicates_removed` / `skipped_reparse`, in both JSON and text output. The published generation manifest records the same effective roots, so reading an index never rescans a source tree.
