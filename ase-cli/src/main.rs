@@ -73,6 +73,13 @@ fn main() {
     if help::try_print(&args) {
         return;
     }
+
+    // Only the bare top-level flag is a version request; a `--version` token
+    // after a command keeps that command's own parsing and errors.
+    if args.len() == 1 && args[0] == "--version" {
+        outln!("{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if args.is_empty() {
         usage();
         return;
@@ -126,6 +133,7 @@ fn main() {
 fn usage() {
     outln!(
         "ase (address index / derived search)\n\n\
+         ase --version   print the crate build version; no index, config or network\n\n\
          ase index   [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
                     [--index FILE] [--tool-layer off|metadata|contents] [--fail-before-publish] [--json]\n\
                     (tool layer is off by default; contents requires explicit roots)\n\

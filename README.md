@@ -457,6 +457,11 @@ output file. Help is recognized only where a flag is expected: a value that
 looks like help (for example `--event --help`) is still parsed as a value and
 keeps its normal error, and an unknown command or leaf still exits `2`.
 
+`ase --version` prints the crate build version as one stdout line and exits `0`
+with empty stderr. It needs no index, root, config or network access. It is
+recognized only as the bare top-level flag: a `--version` token after a command
+name is not a version request and keeps that command's normal error.
+
 ## Identity queries and motif cohorts
 
 `ase resolve task:TOKEN` and `ase motif TOKEN` answer different questions even
