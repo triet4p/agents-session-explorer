@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added repeatable `ase index --omp-root DIR` in addition to `--codex-root DIR`; each OMP directory may be one project or a tree of projects. Every build now reports `source_selection` (`explicit` or `environment`), a per-root `sources` array (provider, root, status, found/files/duplicates/skipped reparse entries) and the totals `duplicates_removed` / `skipped_reparse`, in both JSON and text output. The published generation manifest records the same effective roots, so reading an index never rescans a source tree.
+- Added `ase fixture-roots --out DIR`, a synthetic layout with two project roots (including the same journal basename in different projects), an empty root, overlapping aliases, Codex JSONL plus zstd, and separate canary OMP/Codex and home roots for source-scope checks.
+
+### Changed
+
+- Changed `ase index` source selection: when any source flag is present, only the named roots are read. `ase index --omp-root X` no longer fills Codex files from `ASE_CODEX_ROOT` or `$HOME\.codex\sessions` (and a lone `--codex-root` no longer fills OMP files); a missing provider flag means an empty source. `--codex-root` still takes one directory and now rejects repeats with a clear error. Calls with no source flag keep the environment/home rule and report the effective roots.
+- Changed `ase index` discovery to store canonical absolute source paths, deduplicate overlapping or aliased roots within a provider by full normalized path identity (case-insensitive on Windows), and never follow child links, junctions or other reparse points. An explicit root that is missing, unreadable, not a directory or a link/reparse path is refused before publication, a mid-walk I/O error publishes nothing, and a failed rebuild leaves the previous active generation unchanged. A file claimed by both providers is refused.
+
 ## [0.9.0] - 2026-11-28
 
 ### Fixed

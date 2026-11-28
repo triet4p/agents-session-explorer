@@ -71,6 +71,10 @@ pub struct Manifest {
     pub address_sha256: String,
     pub postings_bytes: u64,
     pub postings_sha256: String,
+    /// Effective source roots that produced this generation. Older manifests
+    /// without the field stay readable; readers never rescan the tree.
+    #[serde(default)]
+    pub sources: Vec<ase_ingest::source::RootReport>,
 }
 
 #[derive(Clone, Debug)]

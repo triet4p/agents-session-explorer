@@ -111,11 +111,19 @@ Expect `publication.status = "ready"`, `files = 3`, `sessions = 3`, and
 `status = "verified_against_index_snapshot"` with `raw_span_hash_match` and
 `block_digest_match` both `true` for `open`.
 
-**Always pass `--omp-root` and `--codex-root` explicitly.** Without them, `ase index`
-falls back to `ASE_OMP_ROOT` / `ASE_CODEX_ROOT` and then to
-`$HOME\.omp\agent\sessions` and `$HOME\.codex\sessions`, which can index your real
-profile. A missing root and an empty root both index zero files and still report
-`ready`, so check the root contents before indexing.
+**Always pass `--omp-root` and `--codex-root` explicitly.** Once any source flag is
+present, `ase index` reads only the roots you name: `--omp-root` repeats, and each
+directory may be one project or a tree of projects. A missing provider flag is an
+empty source, not a fallback: `ase index --omp-root X` no longer fills Codex files
+from `ASE_CODEX_ROOT` or `$HOME\.codex\sessions` (and the reverse). `--codex-root`
+still takes one directory; repeating it is an error. With no source flag at all,
+`ase index` keeps the environment/home rule — which can index your real profile —
+and reports the roots it used.
+
+Every build reports `source_selection`, one `sources` entry per root with its file
+count and status, and the number of deduplicated or skipped link/reparse entries.
+An empty root or a tree with only junctions therefore reports `ready` with zero
+files *and* the reason. Check the counts before indexing.
 
 The same flow works with a build from source (`cargo build --release --locked`),
 using `.\target\release\ase.exe` instead of the downloaded `$ase`.
@@ -135,9 +143,9 @@ $index   = Join-Path $work 'ase.index'
 $empty   = Join-Path $work 'empty-source'
 New-Item -ItemType Directory -Force -Path $work, $empty | Out-Null
 
-# 1. Synthetic journals. Keep BOTH roots explicit; if you only want one source
-#    type, point the other flag at a deliberately empty directory instead of
-#    dropping it and falling back to the real profile.
+# 1. Synthetic journals. Keep BOTH roots explicit. A missing provider flag is
+#    now a deliberate empty source, but naming both roots keeps the file count
+#    and source report unambiguous.
 & $ase fixture --out $fixture
 
 # 2. Check scope and count before searching: the base fixture is 3 files,
@@ -167,9 +175,10 @@ $selector = [string]$hit.selector
 
 `ase index` defaults to the `address` layer, which has no postings, so search needs
 `--layer all` (or `--layer postings`). `status = "ready"` alone does not prove the
-index has data: a missing or empty root also reports `ready` with zero files, so
-check scope and count first. Pass both roots every time to avoid the fallback to
-`ASE_OMP_ROOT` / `ASE_CODEX_ROOT` and the real profile directories.
+index has data: an empty root also reports `ready` with zero files, so read the
+per-root `sources` counts first. Pass both roots every time to make the scope
+explicit; omitting every source flag re-enables the `ASE_OMP_ROOT` / `ASE_CODEX_ROOT`
+and real-profile home defaults.
 
 Copy the keys, do not rebuild them: take `generation` from the search header and
 `event`/`selector` from the same hit line, and reuse the exact `--index` path. Never
@@ -292,7 +301,7 @@ runs, so rebuilding will not reproduce the published digest.
 
 | Area | Commands and purpose |
 |---|---|
-| Index | `ase index` builds the address layer and optional postings layer; one generation is published atomically behind `<index>.pub.json`. |
+| Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. One generation is published atomically behind `<index>.pub.json`. |
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
 | Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
@@ -405,6 +414,20 @@ is required to reopen its evidence.
   offsets.
 - `ase index --layer address` writes address data only. `--layer postings` adds the
   derived search layer; `--layer all` derives both in one decode pass.
+- `--omp-root DIR` repeats (each directory may be one project or a tree of projects).
+  Any source flag selects explicit-only roots; no source flag uses and reports the
+  environment/home roots. Every build prints `source_selection`, per-root `sources`
+  (provider, root, status, found, files, duplicates, skipped reparse entries) and the
+  totals `duplicates_removed` / `skipped_reparse`; every `postings`/`all` publication
+  also records the same roots in the generation manifest. Reading an index never
+  rescans a root.
+- Source file paths are stored canonical and absolute. Overlapping or aliased roots
+  are deduplicated per provider by full normalized path identity (case-insensitive on
+  Windows, separators unified), never by string prefix. Child links, junctions and
+  other reparse points are skipped and counted, never followed; an explicit root that
+  is missing, unreadable, not a directory or a link/reparse path is refused before
+  publication, and a file claimed by both providers is refused. A failed discovery or
+  build leaves the previous active generation unchanged.
 - Each successful publication writes an immutable generation directory and replaces
   one sidecar pointer atomically. A mismatched or missing sidecar returns
   `layer_unavailable` for search while address-based commands keep working.
@@ -429,8 +452,8 @@ is required to reopen its evidence.
 
 ## Safety and privacy defaults
 
-- Session roots are never discovered implicitly when you pass `--omp-root` and
-  `--codex-root`; explicit roots are the documented path for any real corpus.
+- Session roots are never discovered implicitly when you pass any `--omp-root` or
+  `--codex-root` flag; explicit roots are the documented path for any real corpus.
 - Query, search, resolve, work, motif and analytics paths do not call a model or the
   network. `ase judge` makes a model call only for an explicit runner or configured
   profile; remote session-data egress requires `--allow-remote-session-data`.

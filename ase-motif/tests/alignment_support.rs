@@ -390,6 +390,7 @@ fn build_fixture_tasks(name: &str, tasks: &[TaskSpec]) -> Fixture {
         address_sha256: address_sha256.clone(),
         postings_bytes,
         postings_sha256: postings_sha256.clone(),
+        sources: Vec::new(),
     };
     let manifest_path = gen_dir.join("manifest.json");
     fs::write(

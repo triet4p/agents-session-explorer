@@ -22,6 +22,7 @@ fn cases() -> Vec<Case> {
         (&["bench-show"], "ase bench-show [--n N]"),
         (&["fixture"], "ase fixture --out DIR"),
         (&["fixture-address"], "ase fixture-address --out DIR"),
+        (&["fixture-roots"], "ase fixture-roots --out DIR"),
         (&["search"], "ase search <QUERY>"),
         (&["open"], "ase open --event N"),
         (&["shingle"], "ase shingle (--hash HASH | --event N)"),

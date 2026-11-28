@@ -8,7 +8,10 @@ pub mod util;
 
 pub use codex::CodexDecoder;
 pub use omp::OmpDecoder;
-pub use source::{discover_all, CodexSource, OmpSource};
+pub use source::{
+    discover_all, discover_roots, path_identity, CodexSource, Discovery, DiscoveryRoots,
+    OmpSource, RootReport,
+};
 pub use ase_core::{BlockProjection, ProjectionKind};
 pub use projection::extract_block;
 use ase_core::{err, Encoding, Result};

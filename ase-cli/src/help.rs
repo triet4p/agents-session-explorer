@@ -10,6 +10,7 @@ use crate::cli_output::outln;
 
 const TOP_LEVEL: &[&str] = &[
     "index", "show", "resolve", "verify", "bench-show", "fixture", "fixture-address",
+    "fixture-roots",
     "search", "open", "shingle", "bench-search", "audit", "fixture-naming",
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
     "fixture-delta", "motif", "export", "import", "join", "adapter", "work",

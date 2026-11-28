@@ -37,6 +37,7 @@ mod export_query;
 mod export_selection;
 mod fixture;
 mod fixture_dispatch;
+mod fixture_roots;
 mod help;
 mod import;
 mod index;
@@ -78,6 +79,7 @@ fn main() {
         "bench-show" => bench::run_show(rest),
         "fixture" => fixture::run(rest),
         "fixture-address" => fixture::run_address(rest),
+        "fixture-roots" => fixture_roots::run(rest),
         "search" => search::run(rest),
         "open" => open::run(rest),
         "shingle" => shingle::run(rest),
@@ -112,9 +114,10 @@ fn main() {
 fn usage() {
     outln!(
         "ase (address index / derived search)\n\n\
-         ase index   [--layer address|postings|all] [--omp-root DIR] [--codex-root DIR]\n\
+         ase index   [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
                      [--index FILE] [--fail-before-publish] [--json]\n\
-                     (--index FILE is a logical path; a published generation pins its address for every reader)\n\
+                     (--omp-root repeats; any source flag reads only named roots;\n\
+                     a published generation pins its address for every reader)\n\
          ase show    <span:F:L:LEN|session:ID> [--role ROLE] [--ordinal A:B] [--explain]\n\
                      [--content] [--generation G] [--json]\n\
          ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
@@ -131,6 +134,8 @@ fn usage() {
          ase shingle (--hash HASH | --event N) [--json]\n\
          ase bench-search [--n N] [--seed N] [--top-k N] [--source all|jsonl|zstd] [--probe TERM] [--json]\n\
          ase fixture --out DIR\n\
+         ase fixture-address --out DIR\n\
+         ase fixture-roots --out DIR\n\
          ase audit  naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
          ase audit  delegation [--index FILE] [--explain] [--json]\n\
          ase audit  markers [--index FILE] [--explain] [--json]\n\

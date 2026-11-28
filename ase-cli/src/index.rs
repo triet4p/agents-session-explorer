@@ -4,11 +4,14 @@
 //! set. Derived commands load the same pinned publication from the helpers
 //! here; no model, network or prose is consulted.
 
-use crate::cli_option::{has, opt};
+use crate::cli_option::{has, opt, values};
 use crate::cli_output::{emit, outln};
 use crate::config;
 use ase_core::{err, Result};
-use ase_index::{build, decode_corpus, sha256_hex, write_address, DecodedCorpus, FsRawStore, Index};
+use ase_index::{
+    build_roots, decode_corpus_roots, sha256_hex, write_address, DecodedCorpus, DiscoveryRoots,
+    FsRawStore, Index, RootReport,
+};
 use ase_postings::{publication, Publication, WriterInput};
 use serde_json::{json, Value};
 use std::fs;
@@ -21,6 +24,92 @@ const DEFAULT_INDEX: &str = "ase.index";
 
 pub(crate) fn index_path(args: &[String]) -> PathBuf {
     PathBuf::from(opt(args, "--index").unwrap_or_else(|| DEFAULT_INDEX.to_string()))
+}
+
+/// Resolve the roots for one index build.
+///
+/// Any source flag switches to explicit-only selection: only the named roots
+/// are read and the other provider is not filled from its environment or home
+/// default. No source flag keeps the environment/home rule and reports the
+/// effective roots. `--omp-root` repeats; `--codex-root` takes one directory.
+fn source_roots(args: &[String]) -> Result<DiscoveryRoots> {
+    let omp_values = values(args, "--omp-root")?;
+    let codex_values = values(args, "--codex-root")?;
+    if codex_values.len() > 1 {
+        return Err(err(
+            "--codex-root accepts one directory; repeat --omp-root to index several OMP roots",
+        ));
+    }
+    if omp_values.is_empty() && codex_values.is_empty() {
+        return Ok(DiscoveryRoots::implicit(
+            PathBuf::from(config::omp_root()),
+            PathBuf::from(config::codex_root()),
+        ));
+    }
+    let mut omp = Vec::with_capacity(omp_values.len());
+    for value in omp_values {
+        if value.is_empty() {
+            return Err(err("--omp-root needs a non-empty directory"));
+        }
+        omp.push(PathBuf::from(value));
+    }
+    let mut codex = Vec::with_capacity(codex_values.len());
+    for value in codex_values {
+        if value.is_empty() {
+            return Err(err("--codex-root needs a non-empty directory"));
+        }
+        codex.push(PathBuf::from(value));
+    }
+    Ok(DiscoveryRoots::explicit(omp, codex))
+}
+
+fn selection_label(roots: &DiscoveryRoots) -> &'static str {
+    if roots.explicit {
+        "explicit"
+    } else {
+        "environment"
+    }
+}
+
+fn source_note(source: &RootReport) -> &'static str {
+    match source.status.as_str() {
+        ase_ingest::source::ROOT_EMPTY if source.skipped_reparse > 0 => {
+            "no supported journals; link/reparse entries not followed"
+        }
+        ase_ingest::source::ROOT_EMPTY => "no supported journals",
+        ase_ingest::source::ROOT_DUPLICATE_ONLY => "already selected through another root",
+        ase_ingest::source::ROOT_MISSING => "root missing",
+        ase_ingest::source::ROOT_REPARSE_SKIPPED => "root is a link/reparse point; not followed",
+        _ => "",
+    }
+}
+
+/// Name every effective root, why a root contributed nothing and what dedupe
+/// or link skipping removed. Text mode only; JSON carries the same fields.
+fn print_sources(sources: &[RootReport], duplicates: u32, skipped_reparse: u32) {
+    for source in sources {
+        let note = source_note(source);
+        let note = if note.is_empty() {
+            String::new()
+        } else {
+            format!(" ({note})")
+        };
+        outln!(
+            "source {} {}: {} files{}",
+            source.provider,
+            source.root,
+            source.files,
+            note
+        );
+    }
+    if duplicates > 0 || skipped_reparse > 0 {
+        outln!(
+            "merged: {} duplicate file(s) removed; {} link/reparse entr{} skipped",
+            duplicates,
+            skipped_reparse,
+            if skipped_reparse == 1 { "y" } else { "ies" }
+        );
+    }
 }
 
 /// Resolve the logical `--index` path to the address a reader must open.
@@ -161,15 +250,17 @@ pub fn run(args: &[String]) -> Result<()> {
         return Ok(());
     }
     let out = index_path(args);
-    let omp = PathBuf::from(opt(args, "--omp-root").unwrap_or_else(|| config::omp_root()));
-    let codex = PathBuf::from(opt(args, "--codex-root").unwrap_or_else(|| config::codex_root()));
+    let roots = source_roots(args)?;
     let layer = opt(args, "--layer").unwrap_or_else(|| "address".to_string());
     if !matches!(layer.as_str(), "address" | "postings" | "all") {
         return Err(err("--layer must be address, postings or all"));
     }
     if layer == "address" {
-        let stats = build(&omp, &codex, &out)?;
+        let stats = build_roots(&roots, &out)?;
         publication::tombstone(&out, "address_layer_only")?;
+        let sources = stats.roots.clone();
+        let duplicates = stats.duplicate_files;
+        let skipped_reparse = stats.skipped_reparse;
         let v = json!({
             "command": "index", "layer": "address", "publication": null,
             "index": out.to_string_lossy(),
@@ -177,6 +268,10 @@ pub fn run(args: &[String]) -> Result<()> {
             "codex_files": stats.codex_files, "zstd_files": stats.zstd_files,
             "events": stats.events, "sessions": stats.sessions,
             "index_bytes": stats.index_bytes,
+            "source_selection": selection_label(&roots),
+            "sources": sources,
+            "duplicates_removed": duplicates,
+            "skipped_reparse": skipped_reparse,
             "malformed_lines_preserved": stats.malformed,
             "unknown_type_events": stats.unknown_type,
             "unresolved_parent_refs": stats.unresolved_parent,
@@ -189,11 +284,14 @@ pub fn run(args: &[String]) -> Result<()> {
             stats.duration_ms, stats.malformed, stats.unknown_type,
             stats.unresolved_parent, stats.unresolved_link, stats.multi_call_entries,
             has(args, "--json"));
+        if !has(args, "--json") {
+            print_sources(&stats.roots, duplicates, skipped_reparse);
+        }
         return Ok(());
     }
 
     let started = Instant::now();
-    let corpus = decode_corpus(&omp, &codex)?;
+    let corpus = decode_corpus_roots(&roots)?;
     let parent = out.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent).map_err(|e| err(format!("create {}: {e}", parent.display())))?;
     let nonce = SystemTime::now()
@@ -287,6 +385,7 @@ pub fn run(args: &[String]) -> Result<()> {
         address_sha256: address_sha.clone(),
         postings_bytes,
         postings_sha256: postings_sha.clone(),
+        sources: corpus.roots.clone(),
     };
     let manifest_value = serde_json::to_value(&manifest).map_err(|e| err(format!("manifest: {e}")))?;
     fs::write(&staged_manifest, serde_json::to_vec_pretty(&manifest_value).unwrap())
@@ -349,6 +448,8 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let _ = fs::remove_file(&staged_manifest);
     let sidecar_bytes = fs::metadata(publication::sidecar_path(&out)).map(|m| m.len()).unwrap_or(0);
+    let duplicates_removed: u32 = corpus.roots.iter().map(|root| root.duplicates).sum();
+    let skipped_reparse: u32 = corpus.roots.iter().map(|root| root.skipped_reparse).sum();
     let v = json!({
         "command": "index",
         "layer": layer,
@@ -366,6 +467,10 @@ pub fn run(args: &[String]) -> Result<()> {
         "unresolved_call_links": corpus.stats.unresolved_link,
         "multi_toolcall_entries": corpus.stats.multi_call_entries,
         "duration_ms": started.elapsed().as_millis(),
+        "source_selection": selection_label(&roots),
+        "sources": corpus.roots.clone(),
+        "duplicates_removed": duplicates_removed,
+        "skipped_reparse": skipped_reparse,
         "publication": {
             "status": "ready",
             "generation": generation,
@@ -394,6 +499,7 @@ pub fn run(args: &[String]) -> Result<()> {
             address_bytes, postings_bytes, manifest_bytes, sidecar_bytes,
             writer_stats.blocks, writer_stats.shingles
         );
+        print_sources(&corpus.roots, duplicates_removed, skipped_reparse);
     }
     Ok(())
 }
@@ -431,8 +537,14 @@ fn print_index_json(
 
 pub(crate) fn index_usage() {
     outln!(
-        "ase index [--layer address|postings|all] [--omp-root DIR] [--codex-root DIR]\n\
-         [--index FILE] [--fail-before-publish] [--json]"
+        "ase index [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
+         [--index FILE] [--fail-before-publish] [--json]\n\
+         --omp-root repeats; each DIR may be one project or a tree of projects.\n\
+         Any source flag selects explicitly: the other provider is not filled from\n\
+         its environment/home root. With no source flag the environment/home roots\n\
+         apply and are reported. --codex-root takes one directory; a repeat is an error.\n\
+         Discovery never follows child links/junctions; an explicit root that is missing,\n\
+         unreadable, not a directory or a link/reparse path is refused before publication."
     );
 }
 

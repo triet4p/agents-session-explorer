@@ -1,7 +1,8 @@
 use ase_core::{
     err, DecodeStats, Encoding, FileDecode, Provider, Result, SessionMeta, SourceFile, NONE,
 };
-use ase_ingest::{decode_codex, decode_omp, read_source_bytes, source::discover_all};
+use ase_ingest::{decode_codex, decode_omp, read_source_bytes};
+use ase_ingest::source::{discover_roots, DiscoveryRoots, RootReport};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -26,6 +27,9 @@ pub struct BuildStats {
     pub codex_files: usize,
     pub zstd_files: usize,
     pub duration_ms: u128,
+    pub roots: Vec<RootReport>,
+    pub duplicate_files: u32,
+    pub skipped_reparse: u32,
 }
 
 #[derive(Default)]
@@ -65,6 +69,7 @@ pub struct DecodedCorpus {
     pub total_events: usize,
     pub stats: DecodeStats,
     pub file_digests: Vec<String>,
+    pub roots: Vec<RootReport>,
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -76,8 +81,9 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     s
 }
 
-pub fn decode_corpus(omp_root: &Path, codex_root: &Path) -> Result<DecodedCorpus> {
-    let files: Vec<SourceFile> = discover_all(omp_root, codex_root)?;
+pub fn decode_corpus_roots(requested: &DiscoveryRoots) -> Result<DecodedCorpus> {
+    let discovery = discover_roots(requested)?;
+    let files: Vec<SourceFile> = discovery.files;
     let pairs: Vec<(FileDecode, String)> = files
         .par_iter()
         .map(|f| {
@@ -111,12 +117,34 @@ pub fn decode_corpus(omp_root: &Path, codex_root: &Path) -> Result<DecodedCorpus
         bases.push(running);
         running += d.events.len() as u32;
     }
-    Ok(DecodedCorpus { files, decoded, bases, total_events, stats, file_digests })
+    Ok(DecodedCorpus {
+        files,
+        decoded,
+        bases,
+        total_events,
+        stats,
+        file_digests,
+        roots: discovery.roots,
+    })
+}
+
+pub fn decode_corpus(omp_root: &Path, codex_root: &Path) -> Result<DecodedCorpus> {
+    decode_corpus_roots(&DiscoveryRoots::implicit(
+        omp_root.to_path_buf(),
+        codex_root.to_path_buf(),
+    ))
+}
+
+pub fn build_roots(requested: &DiscoveryRoots, out: &Path) -> Result<BuildStats> {
+    let corpus = decode_corpus_roots(requested)?;
+    write_address(&corpus, out)
 }
 
 pub fn build(omp_root: &Path, codex_root: &Path, out: &Path) -> Result<BuildStats> {
-    let corpus = decode_corpus(omp_root, codex_root)?;
-    write_address(&corpus, out)
+    build_roots(
+        &DiscoveryRoots::implicit(omp_root.to_path_buf(), codex_root.to_path_buf()),
+        out,
+    )
 }
 
 pub fn write_address(corpus: &DecodedCorpus, out: &Path) -> Result<BuildStats> {
@@ -312,5 +340,8 @@ pub fn write_address(corpus: &DecodedCorpus, out: &Path) -> Result<BuildStats> {
         codex_files,
         zstd_files,
         duration_ms: start.elapsed().as_millis(),
+        duplicate_files: corpus.roots.iter().map(|root| root.duplicates).sum(),
+        skipped_reparse: corpus.roots.iter().map(|root| root.skipped_reparse).sum(),
+        roots: corpus.roots.clone(),
     })
 }
