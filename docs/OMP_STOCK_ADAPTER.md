@@ -120,9 +120,9 @@ Quy tắc thăng/hạ:
 ## 8. Bất biến tích hợp — không đổi hành vi hiện hành
 
 - Không đổi public API Rust của `ase-core`, `ase-task`, `ase-motif`; không đổi `SpanRef`, `RawStore`, `BlockProjection`, `Status`.
-- Không đổi mặt lệnh/JSON của `ase resolve`, `ase open`, `ase motif`; không thêm trạng thái `confirmed` vào output resolver.
+- Không đổi mặt lệnh của `ase resolve`, `ase open`, `ase motif`; JSON `ase resolve session:` chỉ thay đổi trong phạm vi rule `delegation-v2` (thêm `delegation`, `declaration`, `basis`, `span_verified`, `locator`); không thêm trạng thái `confirmed` vào output resolver.
 - Không đổi index format, decoder, projection, tokenizer/CallSig/shingle version.
-- Không đổi rule `naming-v1`, `delegation-v1`, `marker-v1`, `path-token-v1`, `dispatch-v1` hay `task-resolve-v2`.
+- Không đổi rule `naming-v1`, `delegation-v2`, `marker-v1`, `path-token-v1`, `dispatch-v1` hay `task-resolve-v2`.
 - Membership của `motif` vẫn chỉ từ native dispatch join; `resolve task:` vẫn chạy đúng `task-resolve-v2` trên naming/dispatch hiện có. Adapter không được viết vào bảng/membership, không được đưa claim vào `ase_task::Input`, không được gọi reconciliation của resolver với claim của mình.
 - Adapter chạy được khi **không có plugin**; thiếu metadata plugin là `missing`, không phải lỗi. Plugin không phải trust anchor.
 - Claim được lưu ở sidecar riêng theo `generation_id`; xóa sidecar không làm mất `show`/`search`/`resolve`/`motif` hiện có. Artifact chia sẻ chỉ chứa tổng hợp, không chứa path/raw journal.

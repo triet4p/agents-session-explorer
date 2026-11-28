@@ -2,7 +2,7 @@
 //!
 //! Inputs are already-derived, metadata-only signals:
 //! - `file-name-grammar` / `naming-v1` parse results (derived),
-//! - `parentSession` delegation edges (`parent-session-delegation` / `delegation-v1`),
+//! - `parentSession` delegation edges (`parent-session-delegation` / `delegation-v2`),
 //! - `task_id=` prose observations (`task-id-marker` / `marker-v1`),
 //! - native OMP `task_dispatch_v1` / `task_dispatch_child_v1` records joined by
 //!   `dispatch_id` (`task-dispatch-provenance` / `dispatch-v1`).

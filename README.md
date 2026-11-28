@@ -346,6 +346,21 @@ ase motif 4 --index .\ase.index --json
 ase motif 'Four4Alpha|4' 'Four4Beta|4' --index .\ase.index --json
 ```
 
+`ase resolve session:<ID>` and `ase audit delegation` share one versioned
+parent rule (`parent-session-delegation` / `delegation-v2`). A plain declared
+value links only when exactly one indexed session in the same provider
+namespace has that id. A value that carries a separator or a drive prefix is
+read as a file path and links only when one indexed file path matches it after
+documented lexical normalization: Windows drive and UNC spellings fold both
+separators and case, POSIX paths stay case-sensitive, and basenames or UUID
+fragments never select a target. Relative, drive-relative, verbatim/device and
+ambiguous `//` forms stay `unlinked_unsupported` and are never retried as ids.
+Duplicate ids or paths keep every candidate as `unlinked_ambiguous`, a self
+reference stays `unlinked_self`, and reverse `child_session` relations exist
+only for linked declarations. A target locator is emitted only after both
+header spans reopen and match the pinned index. The `delegated_from` contract
+is in [DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md#task).
+
 The example uses the synthetic fixtures (`ase fixture-resolve`,
 `ase fixture-motif`, `ase fixture-dispatch`), not a user's corpus. Each task
 key is one support unit: three attempts on two keys give `support.exact = 2`,

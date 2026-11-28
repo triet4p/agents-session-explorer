@@ -28,6 +28,7 @@ mod bundle_views;
 mod cli_option;
 mod cli_output;
 mod config;
+mod delegation_view;
 mod export;
 mod export_draft;
 mod export_evidence;

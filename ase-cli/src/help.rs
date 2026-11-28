@@ -146,6 +146,9 @@ const SHOW_USAGE: &str = "ase show <span:F:L:LEN|session:ID> [--role ROLE] [--or
 const RESOLVE_USAGE: &str =
     "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
      (--generation G pins the active publication; a stale locator exits 4)\n\
+     (session:ID resolves the declared parent by exact id inside one provider namespace or by\n\
+     lexical full-path equality; ambiguous, self and unsupported path forms stay unlinked and\n\
+     reverse child links exist only for linked declarations)\n\
      (task:TOKEN reconciles a bare token through naming, markers, delegation, path and dispatch signals;\n\
      an assigned result is not motif membership and carries no motif sample guarantee)";
 const BENCH_SHOW_USAGE: &str = "ase bench-show [--n N] [--seed N] [--index FILE] [--json]";
@@ -158,7 +161,9 @@ const AUDIT_USAGE: &str = "ase audit naming [--index FILE] [--project PROJECT] [
      ase audit delegation [--index FILE] [--explain] [--json]\n\
      ase audit markers [--index FILE] [--explain] [--json]";
 const AUDIT_NAMING_USAGE: &str = "ase audit naming [--index FILE] [--project PROJECT] [--explain] [--json]";
-const AUDIT_DELEGATION_USAGE: &str = "ase audit delegation [--index FILE] [--explain] [--json]";
+const AUDIT_DELEGATION_USAGE: &str = "ase audit delegation [--index FILE] [--explain] [--json]\n\
+     (exact id inside one provider namespace or lexical full-path equality; relative, drive-relative,\n\
+     verbatim and ambiguous // path forms stay unlinked_unsupported; metadata only, no raw read)";
 const AUDIT_MARKERS_USAGE: &str = "ase audit markers [--index FILE] [--explain] [--json]";
 const MOTIF_USAGE: &str = "ase motif [PROJECT|TASK|TOKEN]... [--tau F] [--k-min N] [--k-max N]\n\
      [--max-gap N] [--band N] [--max-substitutions N]\n\

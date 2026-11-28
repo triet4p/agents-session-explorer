@@ -6,7 +6,8 @@
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-use crate::audit::{delegation_inputs, naming_sources};
+use crate::audit::naming_sources;
+use crate::delegation_view::{delegation_inputs, session_relations};
 use crate::marker_audit::{marker_evidence, verified_prose};
 use crate::cli_option::{has, positional};
 use crate::cli_output::outln;
@@ -33,6 +34,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let status = "exact";
     let subject: String;
     let note = String::new();
+    let mut delegation_summary = Value::Null;
 
     if let Some(id) = target.strip_prefix("session:") {
         let sidx = unique_session(idx, id)?;
@@ -45,29 +47,50 @@ pub fn run(args: &[String]) -> Result<()> {
         ));
         steps.push(format!("session header event is {}", span_label(idx.event(header)?.span())));
 
-        if s.parent_idx() != NONE {
-            let p = idx.session(s.parent_idx())?;
-            relations.push(relation(
-                "parent_session",
-                json!(p.id()),
-                if s.path_derived() { "source path (sidecar directory)" } else { "omp.parentSession / codex session_meta" },
-                vec![evidence_for(idx, header), evidence_for(idx, p.header())],
-            ));
-        } else if !s.parent_id().is_empty() {
-            relations.push(relation(
-                "unresolved_parent",
-                json!(s.parent_id()),
-                "verbatim source parent id (no indexed session)",
-                vec![evidence_for(idx, header)],
-            ));
-        }
-        for child in idx.sessions_by_parent(sidx) {
-            let c = idx.session(child)?;
-            relations.push(relation(
-                "child_session",
-                json!(c.id()),
-                "reverse of source parent reference",
-                vec![evidence_for(idx, header), evidence_for(idx, c.header())],
+        let index_label = index_path(args).to_string_lossy().to_string();
+        let view = delegation_inputs(idx, published.as_ref())?;
+        let delegation = session_relations(
+            idx,
+            &store,
+            &view,
+            sidx,
+            &index_label,
+            published
+                .as_ref()
+                .map(|publication| publication.generation.as_str()),
+        );
+        let parent_relations = delegation
+            .iter()
+            .filter(|relation| {
+                matches!(
+                    relation["kind"].as_str().unwrap_or(""),
+                    "parent_session"
+                        | "unresolved_parent"
+                        | "ambiguous_parent"
+                        | "self_parent"
+                        | "unsupported_parent"
+                )
+            })
+            .count();
+        let child_relations = delegation.len() - parent_relations;
+        delegation_summary = json!({
+            "rule": {
+                "name": ase_delegation::RULE_NAME,
+                "version": ase_delegation::RULE_VERSION
+            },
+            "project_scope": view.project_scope,
+            "parent_relations": parent_relations,
+            "child_relations": child_relations,
+            "evidence_scope": "reopened"
+        });
+        relations.extend(delegation);
+        if explain {
+            steps.push(format!(
+                "delegation rule {} {}: {} parent relation(s) and {} reverse child relation(s); both endpoint headers are reopened and a target locator needs a verified digest",
+                ase_delegation::RULE_NAME,
+                ase_delegation::RULE_VERSION,
+                parent_relations,
+                child_relations
             ));
         }
         let events = idx.session_events(sidx)?;
@@ -161,13 +184,18 @@ pub fn run(args: &[String]) -> Result<()> {
         return Err(err("target must be session:ID, span:F:OFF:LEN or task:TOKEN"));
     }
 
-    // Read one evidence span so provenance is checked even for metadata-only output.
+    // Read one evidence span so provenance is checked even for metadata-only
+    // output. An unreadable or edited span stays `null` here and the specific
+    // evidence entry reports `span_verified: false` instead of failing the view.
     let mut hash_verified = None;
     if let Some(r) = relations.first() {
         if let Some(ev) = r["evidence"][0]["event"].as_u64() {
-            let e = idx.event(ev as u32)?;
-            let bytes = store.span(e.span())?;
-            hash_verified = Some(fnv64(&bytes) == e.hash());
+            if let Ok(event) = idx.event(ev as u32) {
+                hash_verified = store
+                    .span(event.span())
+                    .ok()
+                    .map(|bytes| fnv64(&bytes) == event.hash());
+            }
         }
     }
 
@@ -176,12 +204,16 @@ pub fn run(args: &[String]) -> Result<()> {
         "subject": subject,
         "status": status,
         "relations": relations,
+        "delegation": delegation_summary,
         "explain": if explain { steps } else { Vec::<String>::new() },
         "note": note,
         "hash_verified": hash_verified,
         "guarantees": [
             "All relations are verbatim source metadata captured at index time; no inferred or model-generated edges.",
-            "session: and span: resolution is exhaustive over the indexed snapshot and reports unresolved references explicitly.",
+            "session: resolves the declared parent through the versioned delegation rule: an exact session id inside one provider namespace or a lexical full-path match against the same address snapshot.",
+            "Delegation targets keep every candidate when ambiguous; absent, self and unsupported path forms stay unlinked and receive no locator, and reverse child_session relations exist only for linked declarations.",
+            "Delegation evidence distinguishes indexed-only metadata from reopened header spans; a target locator is emitted only when both endpoint headers still verify against the pinned index, and a failed reopen reports span_verified false instead of inventing a link.",
+            "span: resolution is exhaustive over the indexed snapshot and reports unresolved references explicitly.",
             "task: resolution is candidate-only at this layer: a literal path token hit is NOT task identity and NOT an assignment. Naming grammar, prose task_id, continuation and dispatch reconciliation are reported separately; none are guessed here.",
             "Every relation carries at least one raw byte span; stale files are reported, not silently served.",
             "No postings, motif, turn or judge data is used by this relation view."
@@ -243,8 +275,12 @@ fn resolve_naming_signals(idx: &Index) -> Result<Vec<NamingSignal>> {
         .collect())
 }
 
-fn resolve_delegation_signals(idx: &Index) -> Result<Vec<DelegationEvidence>> {
-    let audit = ase_delegation::audit(&delegation_inputs(idx)?);
+fn resolve_delegation_signals(
+    idx: &Index,
+    published: Option<&Publication>,
+) -> Result<Vec<DelegationEvidence>> {
+    let view = delegation_inputs(idx, published)?;
+    let audit = ase_delegation::audit(&view.inputs);
     Ok(audit
         .edges
         .iter()
@@ -470,7 +506,7 @@ fn cmd_resolve_task(
         return Err(err("resolve task: needs a non-empty token"));
     }
     let naming = resolve_naming_signals(idx)?;
-    let delegations = resolve_delegation_signals(idx)?;
+    let delegations = resolve_delegation_signals(idx, published)?;
     let paths = resolve_path_matches(idx, token)?;
     let dispatch = dispatch_input(idx, store)?;
     let naming_count = naming.len();

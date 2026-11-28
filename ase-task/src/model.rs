@@ -239,7 +239,7 @@ impl Evidence {
             Evidence::Naming(_) => Basis::Derived,
             // The occurrence is observed; its usage class is a marker-v1 derivation.
             Evidence::Marker(_) => Basis::Observed,
-            // The declaration is observed; the linked edge is a delegation-v1 derivation.
+            // The declaration is observed; the linked edge is a delegation-v2 derivation.
             Evidence::Delegation(_) => Basis::Observed,
             Evidence::Path(_) => Basis::Observed,
             // Both records are observed; the join and identity are dispatch-v1 derivations.
@@ -361,7 +361,7 @@ impl Default for RuleInfo {
             version: RULE_VERSION.to_string(),
             assignment_rule: "A project-scoped key comes from a parsed file-name grammar candidate or from one unique, consistent native dispatch join (one task_dispatch_v1 parent record, one task_dispatch_child_v1 link, matching containing sessions, verified spans, distinct parent/child journals). An assignment-context task_id marker in the same file corroborates the key but is not required; a marker or dispatch claim in a file with no usable project scope cannot create one.".to_string(),
             abstention: "More than one project-scoped key for the token, or a file whose own prose assigns only different task_id values, returns ambiguous with every candidate and support/refute reasons. Without a project-scoped key the result stays unresolved; mentions, path hits and parent declarations remain candidates. Dispatch records that are malformed, missing a counterpart, duplicated, mismatched to the containing session, contradicted by the child's own parsed name, or competing for one child session never assign.".to_string(),
-            observed_derived: "Naming evidence is derived (file-name-grammar/naming-v1) over an observed path. Marker occurrences and parentSession declarations are observed; their classification and edge resolution are derived by marker-v1 and delegation-v1. Native dispatch parent/child records are observed source records, and the dispatch-id join and project/task/attempt selection are derived by dispatch-v1. Path matches are observed metadata. No external judgment is included.".to_string(),
+            observed_derived: "Naming evidence is derived (file-name-grammar/naming-v1) over an observed path. Marker occurrences and parentSession declarations are observed; their classification and edge resolution are derived by marker-v1 and delegation-v2. Native dispatch parent/child records are observed source records, and the dispatch-id join and project/task/attempt selection are derived by dispatch-v1. Path matches are observed metadata. No external judgment is included.".to_string(),
             task_boundary: "A parentSession edge is delegation, never a task. A mention, an ambiguous marker, a path substring or a parent declaration never assigns a task. A dispatch record assigns only the executing child session it uniquely joins; a suffix, path, name, prose echo or parent-only claim never does. Project is part of the key; identical tokens in different projects are never merged.".to_string(),
         }
     }
