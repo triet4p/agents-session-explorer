@@ -305,7 +305,7 @@ runs, so rebuilding will not reproduce the published digest.
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
 | Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
-| Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. |
+| Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
 | Optional model layer | `ase judge`, `ase llm` run offline evaluation against a local runner or an explicitly configured API profile. |
@@ -438,6 +438,8 @@ is required to reopen its evidence.
   only when it is itself a usable address, and derived-layer commands refuse
   rather than report an empty result. Pass a direct `generations/<G>/address.bin`
   path for an address-only read.
+- `work project` and `analytics project` never discover sources: the pinned index file list is their only journal set. When the publication records source roots, those roots are the default scope and each `--omp-root DIR` only narrows the indexed list; a near-prefix or new file under an indexed root is not a match. A publication without recorded roots requires an explicit root that is checked against indexed file paths first. Both reports show `source_scope`, `index_scope`, counts and the reason each root was excluded. An unreadable source path or one now replaced by a link/junction fails the command before any raw read; a stale `--generation` pin stops with `generation_mismatch` (exit `4`).
+  A filter may name a project directory below a recorded root; it selects the indexed journals under that directory only and discovers no new files.
 - `search` returns coordinates, ranking metadata and generation — no stored prose or
   snippet. `open` re-reads the raw span, re-derives the block and reports
   `verified_against_index_snapshot` only when the span checksum and block digest

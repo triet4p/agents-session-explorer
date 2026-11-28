@@ -27,6 +27,10 @@ pub(crate) struct SelectedWork {
     pub(crate) root_journals_selected: u64,
     pub(crate) root_journals_outside_window: u64,
     pub(crate) root_journals_missing_header: u64,
+    pub(crate) index_files_omp: u64,
+    pub(crate) index_files_in_scope: u64,
+    pub(crate) index_files_outside_scope: u64,
+    pub(crate) layout_unclassified: u64,
 }
 
 pub(crate) struct ProjectedWork {

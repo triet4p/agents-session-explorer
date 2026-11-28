@@ -41,6 +41,7 @@ mod fixture_roots;
 mod help;
 mod import;
 mod index;
+mod index_scope;
 mod join;
 mod journal_projection;
 mod judge;
@@ -168,6 +169,8 @@ fn usage() {
                      the parent count, not the claim count; claims stay advisory)\n\
          ase work project [--index FILE] [--omp-root DIR] [--start ISO --end ISO]\n\
                      [--out ROWS.jsonl] [--limit N] [--json]\n\
+                    (journals come from the index; recorded publication roots set the scope,\n\
+                    --omp-root only narrows it, and no env/home source is read)\n\
          ase work session (--session ID | --file N) [--leaf ENTRY_ID]\n\
                      [--omp-root DIR] [--out PROJECTION.json] [--json]\n\
          ase work reopen PROJECTION.json [--index FILE] [--json]\n\
@@ -181,6 +184,8 @@ fn usage() {
                      task order by dispatch time, not by attempt label)\n\
          ase analytics project [--index FILE] [--omp-root DIR] [--start ISO --end ISO]\n\
                      [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--json]\n\
+                    (journals come from the index; recorded publication roots set the scope,\n\
+                    --omp-root only narrows it, and no env/home source is read)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
                      [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\

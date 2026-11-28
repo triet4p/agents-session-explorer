@@ -9,8 +9,13 @@
 
 ### Changed
 
+- Changed `ase work project` and `ase analytics project` to take their journal set from the pinned index only: recorded publication roots set the scope and `--omp-root` repeats only narrow that set. The commands no longer fill a root from `ASE_OMP_ROOT` or the home directory; a publication without recorded roots needs an explicit root corroborated by indexed files, and a path that lost its readability or turned into a link/junction is refused before any raw read. Both reports now name the effective source, generation, applied filters, counts and excluded roots, and a stale `--generation` pin stops before raw with `generation_mismatch` (exit `4`).
 - Changed `ase index` source selection: when any source flag is present, only the named roots are read. `ase index --omp-root X` no longer fills Codex files from `ASE_CODEX_ROOT` or `$HOME\.codex\sessions` (and a lone `--codex-root` no longer fills OMP files); a missing provider flag means an empty source. `--codex-root` still takes one directory and now rejects repeats with a clear error. Calls with no source flag keep the environment/home rule and report the effective roots.
 - Changed `ase index` discovery to store canonical absolute source paths, deduplicate overlapping or aliased roots within a provider by full normalized path identity (case-insensitive on Windows), and never follow child links, junctions or other reparse points. An explicit root that is missing, unreadable, not a directory or a link/reparse path is refused before publication, a mid-walk I/O error publishes nothing, and a failed rebuild leaves the previous active generation unchanged. A file claimed by both providers is refused.
+
+### Fixed
+
+- Fixed `ase work project` and `ase analytics project` `--omp-root` filtering when the filter names a project directory inside a recorded source root: the commands now select the indexed journals below that directory instead of reporting an empty scope. The recorded root remains the source boundary; no directory is scanned and an unmatched filter still reports why nothing was selected.
 
 ## [0.9.0] - 2026-11-28
 

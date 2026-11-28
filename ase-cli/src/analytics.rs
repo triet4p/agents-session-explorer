@@ -5,7 +5,6 @@
 //! synthetic fixtures stay beside the rule they exercise.
 
 use ase_core::{err, RawStore, Result};
-use ase_index::Index;
 use ase_work::{aggregate, reconciled, JournalAnalytics};
 use rayon::prelude::*;
 use serde_json::json;
@@ -18,13 +17,16 @@ use crate::journal_projection::{
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::{emit, outln};
 use crate::show::unique_session;
+use crate::index_scope::{self, IndexedJournals};
 
 // -------------------------------------------------------- runtime analytics
 
 pub(crate) fn analytics_usage() {
     outln!(
-        "ase analytics project [--index FILE] [--omp-root DIR] [--start ISO --end ISO]\n\
+        "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--json]\n\
+         (journals come from the index; recorded publication roots set the scope,\n\
+         --omp-root only narrows it, and no env/home source is read)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
@@ -70,23 +72,19 @@ fn analytics_project_of_tree(tree_relpath: &str) -> Option<String> {
 /// `aggregate` builds its `period` totals from in-window turns only.
 /// `ase work project` keeps its separate header-time selection contract.
 fn collect_analytics_files(
-    idx: &Index,
-    omp_root: &str,
+    indexed: &IndexedJournals,
     limit: Option<usize>,
 ) -> Result<SelectedWork> {
     let mut roots: std::collections::BTreeMap<String, (u32, ase_work::util::Layout)> =
         std::collections::BTreeMap::new();
     let mut subagents: Vec<WorkFile> = Vec::new();
     let mut scanned = 0u64;
-    for file_id in 0..idx.file_count {
-        let file = idx.file(file_id)?;
-        if file.provider() != ase_core::Provider::Omp {
-            continue;
-        }
-        let Some(rel) = ase_work::relpath(file.path(), omp_root) else {
-            continue;
-        };
+    let mut unclassified = 0u64;
+    for journal in &indexed.files {
+        let file_id = journal.file_id;
+        let rel = journal.rel.clone();
         let Some(layout) = ase_work::layout(&rel) else {
+            unclassified += 1;
             continue;
         };
         if layout.kind == "root" {
@@ -119,20 +117,24 @@ fn collect_analytics_files(
         root_journals_selected: scanned,
         root_journals_outside_window: 0,
         root_journals_missing_header: 0,
+        index_files_omp: indexed.report["index_files_omp"].as_u64().unwrap_or(0),
+        index_files_in_scope: indexed.report["index_files_in_scope"].as_u64().unwrap_or(0),
+        index_files_outside_scope: indexed.report["index_files_outside_scope"].as_u64().unwrap_or(0),
+        layout_unclassified: unclassified,
     })
 }
 
 
 fn cmd_analytics_project(args: &[String]) -> Result<()> {
-    let (idx, store, generation) = load_work(args)?;
+    let scope = index_scope::load(args, "analytics project")?;
+    let indexed = index_scope::indexed_journals(&scope)?;
     let window = parse_work_window(args)?;
-    let omp_root = opt(args, "--omp-root").unwrap_or_else(|| config::omp_root());
     let limit = opt(args, "--limit").and_then(|s| s.parse::<usize>().ok());
-    let selected = collect_analytics_files(&idx, &omp_root, limit)?;
+    let selected = collect_analytics_files(&indexed, limit)?;
     let projected: Vec<ProjectedWork> = selected
         .files
         .par_iter()
-        .map(|file| project_work_file(&idx, &store, file, &generation, window))
+        .map(|file| project_work_file(&scope.idx, &scope.store, file, &scope.generation, window))
         .collect::<Result<Vec<_>>>()?;
     let rows: Vec<JournalAnalytics> = projected
         .iter()
@@ -168,12 +170,19 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         .map_err(|e| err(format!("render analytics report: {e}")))?;
     value["command"] = json!("analytics project");
     value["status"] = json!(if ok { "ok" } else { "reconciliation_failed" });
-    value["limited"] = json!(limit.is_some());
+    value["generation"] = json!(&scope.generation);
+    value["source_scope"] = scope.report.clone();
+    value["index_scope"] = indexed.report.clone();
+    value["applied_filters"] = scope.report["filter_roots"].clone();
     value["selection"] = json!({
         "scanned": selected.root_journals_scanned,
         "selected": selected.root_journals_selected,
         "outside_window": selected.root_journals_outside_window,
         "missing_header": selected.root_journals_missing_header,
+        "index_files_omp": selected.index_files_omp,
+        "index_files_in_scope": selected.index_files_in_scope,
+        "index_files_outside_scope": selected.index_files_outside_scope,
+        "layout_unclassified": selected.layout_unclassified,
         "root_selection": "all-root-journals; period totals filtered on message.timestamp"
     });
     if !has(args, "--json") {
