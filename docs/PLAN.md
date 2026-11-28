@@ -4,6 +4,18 @@
 
 ## Sprint hiện tại
 
+**[Sprint 14 — Từ lệnh/lỗi hoặc hội thoại đến bằng chứng công việc](sprint-plans/sprint-14.md) — chưa bắt đầu; mục tiêu `v0.10.0`.** Chọn nhiều project/root tường minh; tìm trong chỉ mục rồi mở lại đúng snapshot; đọc ngữ cảnh quanh hit và lần từ phiên con đến cha, tới manh mối task có nhãn độ tin cậy. Sprint dựa trên phản hồi `v0.9.0`, chỉ nghiệm thu bằng fixture tổng hợp và máy build Windows, không dùng dữ liệu phiên thật.
+
+### Mốc dự kiến
+
+- [ ] Chốt ranh giới lập chỉ mục nhiều root và chọn project từ index; sửa layout một project.
+- [ ] Mở rộng thêm tìm kiếm tool call/result opt-in, điều hướng ordinal và liên kết cha/con; giữ prose, xác minh snapshot, DAG và advisory claims.
+- [ ] Chuẩn bị và kiểm gói Windows x64 `v0.10.0` từ nguồn sạch đúng phiên bản; chỉ phát hành khi có quyền và gói đã đạt nghiệm thu.
+
+Khi bắt đầu triển khai, hỏi chủ dự án về role theo từng task và quyền commit/checkpoint, push; tag/upload/phát hành cần quyền tương ứng. Plan không cấp các quyền đó.
+
+## Sprint 13 đã phát hành
+
 **[Sprint 13 — CLI nhất quán sau phản hồi v0.8.0](sprint-plans/sprint-13.md) — hoàn tất và đã phát hành `v0.9.0`.** Thống nhất đường dẫn chỉ mục và cách ghim generation; help và stdout pipe nhất quán; làm rõ định danh resolver/motif, đơn vị giới hạn adapter và đầu vào export. Asset Windows x64 `ase-0.9.0-windows-x64.zip` (unsigned, kèm `LICENSE` MIT, `SHA256SUMS.txt`) đã phát hành từ snapshot sạch `884a038e` trên bằng chứng fixture/máy build; không dùng dữ liệu phiên thật.
 
 ## Sprint 12 đã phát hành
