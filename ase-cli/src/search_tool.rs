@@ -110,13 +110,14 @@ fn render_text(
     ));
     for (rank, hit) in hits.iter().enumerate() {
         out.push_str(&format!(
-            "{}. kind={} provider={} field={} field_mode={} event={} span={} selector={} freshness={}\n",
+            "{}. kind={} provider={} field={} field_mode={} event={} file_ordinal={} span={} selector={} freshness={}\n",
             rank + 1,
             hit["kind"].as_str().unwrap_or(""),
             hit["provider"].as_str().unwrap_or(""),
             hit["field"].as_str().unwrap_or(""),
             hit["field_mode"].as_str().unwrap_or(""),
             hit["event"].as_u64().unwrap_or_default(),
+            hit["file_ordinal"].as_u64().unwrap_or_default(),
             hit["span"].as_str().unwrap_or(""),
             hit["selector"].as_str().unwrap_or(""),
             hit["freshness"].as_str().unwrap_or("")
@@ -139,6 +140,7 @@ fn render_text(
     out.push_str(
         "note: no query, tool value, path or snippet is printed; --content on a verified open is the only reveal\n",
     );
+    out.push_str("note: hits are unverified index coordinates; only open re-derives an allowlisted field from raw and enables navigation\n");
     out
 }
 
@@ -243,6 +245,8 @@ pub fn run(args: &[String]) -> Result<()> {
         let file = idx.file(h.span.file)?;
         rendered.push(json!({
             "event": h.event,
+            "file_ordinal": idx.event(h.event)?.ordinal(),
+            "verification": "unverified_index_coordinate",
             "selector": h.selector,
             "span": span_label(h.span),
             "kind": h.kind,
@@ -273,6 +277,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "field limits: name 64, command 4096, path 2048, text 8192 characters; over-long values are truncated and counted".to_string(),
         "no query, tool value or source path is stored in the report; reopen with --content only after verification".to_string(),
         format!("query digest {}", &sha256_hex(query.as_bytes())[..12]),
+        "a hit is an index coordinate only; open re-derives the pinned tool field from raw before any navigation is offered".to_string(),
     ];
     if phrase {
         explain.push("query treated as one exact phrase".to_string());
@@ -328,6 +333,7 @@ mod tests {
             "field": "command",
             "field_mode": "contents",
             "event": 7,
+            "file_ordinal": 4,
             "span": "span:0:12:34",
             "selector": "tool-v1|omp|message.content[0]|toolCall|command",
             "freshness": "fresh",
@@ -350,6 +356,7 @@ mod tests {
         });
         let text = render_text("gen-1", "dir with space/ase.index", &cap, &scope, &hits);
         assert!(text.contains("kind=call"));
+        assert!(text.contains("file_ordinal=4"));
         assert!(text.contains("provider=omp"));
         assert!(text.contains("field=command"));
         assert!(text.contains("open_args: --event 7"));

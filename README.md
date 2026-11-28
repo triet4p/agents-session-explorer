@@ -338,6 +338,37 @@ before this layer (or with `--tool-layer off`) keeps its address/prose reads
 and old `open_args` flags; old readers ignore the extra `tool` field and never
 claim to read the new layer.
 
+### Read the ordinal window around a hit
+
+`ase search` and `ase search-tool` hits are unverified index coordinates. Each
+hit now reports a 0-based `file_ordinal`: the retained-line position in its own
+indexed file. It is not the global event index, the byte offset, a session rank,
+or an `ordinal` a provider wrote into its journal. The released `open_args`
+flags are unchanged; only fields were added.
+
+```powershell
+$hit = (& $ase search 'SYNTHETIC USER TOKEN' --index $index --json --open-args | ConvertFrom-Json).hits[0]
+$opened = & $ase open @($hit.open_args.flags) --show-args --json | ConvertFrom-Json
+& $ase show @($opened.show_args.flags)
+```
+
+`open --show-args` emits a ready-to-run `show` argv only after the block is
+verified against the pinned snapshot. The flags pin the same `--index` and
+`--generation` and select an inclusive `--ordinal A:B` window around the hit,
+clamped to the file and to the contiguous run of events in that session, so a
+multi-session file is never replayed across a session boundary. `ase show`
+accepts `file:N` as well as the released `span:` and `session:` targets;
+`--ordinal` always means the 0-based file ordinal and `--limit` applies after
+selection. Replaying a stale pin stops with `generation_mismatch` (exit `4`)
+before raw is read.
+
+A `session:ID` target is offered only when the id is declared in a header,
+still matches its indexed bytes and is unique. An edited header, a duplicate
+id, a path-derived id or an unverified block reports the reason instead of a
+session shortcut; an unverified block receives no `show` command at all. A
+verified event/selector verifies only that one block — neighbouring events in
+the window and the parent graph are not verified by that `open`.
+
 ## Build from source
 
 Requirements:
@@ -373,7 +404,7 @@ runs, so rebuilding will not reproduce the published digest.
 |---|---|
 | Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. `--tool-layer off|metadata|contents` is off by default and publishes an optional versioned tool artifact with explicit roots. One generation is published atomically behind `<index>.pub.json`. |
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
-| Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
+| Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
 | Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |

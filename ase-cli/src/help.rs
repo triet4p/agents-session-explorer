@@ -10,7 +10,7 @@ use crate::cli_output::outln;
 
 const TOP_LEVEL: &[&str] = &[
     "index", "show", "resolve", "verify", "bench-show", "fixture", "fixture-address",
-    "fixture-roots", "fixture-tool",
+    "fixture-roots", "fixture-tool", "fixture-ordinal",
     "search-tool",
     "search", "open", "shingle", "bench-search", "audit", "fixture-naming",
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
@@ -141,9 +141,11 @@ pub(crate) fn try_print(args: &[String]) -> bool {
 const VERIFY_USAGE: &str = "ase verify [--all | --sample N] [--index FILE] [--json]\n\
      ase verify <BUNDLE-DIR> [--local-map FILE] [--verdicts FILE] [--json]\n\
      (all/sample re-read pinned spans; a positional directory reopens an evidence bundle)";
-const SHOW_USAGE: &str = "ase show <span:F:L:LEN|session:ID> [--role ROLE] [--ordinal A:B]\n\
-     [--explain] [--content] [--generation G] [--json]\n\
-     (--generation G pins the active publication; a stale locator exits 4)";
+const SHOW_USAGE: &str = "ase show <span:F:OFF:LEN|session:ID|file:N> [--role ROLE] [--ordinal A:B]\n\
+     [--explain] [--content] [--generation G] [--limit N] [--json]\n\
+     (--ordinal A:B is an inclusive 0-based file-ordinal range, not a provider ordinal;\n\
+     --limit caps results after selection; --generation G pins the active publication;\n\
+     a stale locator exits 4)";
 const RESOLVE_USAGE: &str =
     "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
      (--generation G pins the active publication; a stale locator exits 4)\n\
@@ -289,10 +291,10 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["audit", "naming"] => outln!("{AUDIT_NAMING_USAGE}"),
         ["audit", "delegation"] => outln!("{AUDIT_DELEGATION_USAGE}"),
         ["audit", "markers"] => outln!("{AUDIT_MARKERS_USAGE}"),
-        [
-            "fixture-naming" | "fixture-delegation" | "fixture-markers" | "fixture-resolve"
-            | "fixture-dispatch" | "fixture-delta",
-        ] => outln!("ase {} --out DIR", path[0]),
+        ["fixture-naming" | "fixture-delegation" | "fixture-markers" | "fixture-resolve"
+        | "fixture-dispatch" | "fixture-delta" | "fixture-ordinal"] => {
+            outln!("ase {} --out DIR", path[0])
+        }
         ["motif"] => outln!("{MOTIF_USAGE}"),
         ["export"] => outln!("{EXPORT_USAGE}"),
         ["import"] | ["import", "verdicts"] => outln!("{IMPORT_USAGE}"),

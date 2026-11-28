@@ -167,10 +167,37 @@ pub fn run(args: &[String]) -> Result<()> {
         }
     } else if let Some(span) = parse_span(&target) {
         if let Some(e) = idx.event_at(span)? {
+            if let Some((a, b)) = ordinal {
+                let o = idx.event(e)?.ordinal();
+                if o >= a && o <= b {
+                    found.push(e);
+                }
+            } else {
+                found.push(e);
+            }
+        }
+    } else if let Some(file_id) = target.strip_prefix("file:") {
+        let file_id: u32 = file_id
+            .parse()
+            .map_err(|_| err("file target must be file:N"))?;
+        let f = idx.file(file_id)?;
+        for e in f.event_start()..f.event_end() {
+            let ev = idx.event(e)?;
+            if let Some(r) = role_filter {
+                if ev.role() != r {
+                    continue;
+                }
+            }
+            if let Some((a, b)) = ordinal {
+                let o = ev.ordinal();
+                if o < a || o > b {
+                    continue;
+                }
+            }
             found.push(e);
         }
     } else {
-        return Err(err("target must be span:F:OFF:LEN or session:ID"));
+        return Err(err("target must be span:F:OFF:LEN, session:ID or file:N"));
     }
     let truncated = found.len() > limit;
     found.truncate(limit);

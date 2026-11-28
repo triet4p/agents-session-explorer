@@ -38,6 +38,7 @@ mod export_query;
 mod export_selection;
 mod fixture;
 mod fixture_dispatch;
+mod fixture_ordinal;
 mod fixture_roots;
 mod help;
 mod import;
@@ -57,8 +58,9 @@ mod resolve_fixture;
 mod search;
 mod search_tool;
 mod session_nav;
-mod shingle;
 mod show;
+mod show_nav;
+mod shingle;
 mod verify;
 mod verify_index;
 mod work;
@@ -83,6 +85,7 @@ fn main() {
         "fixture" => fixture::run(rest),
         "fixture-address" => fixture::run_address(rest),
         "fixture-tool" => fixture::run_tool(rest),
+        "fixture-ordinal" => fixture_ordinal::run(rest),
         "fixture-roots" => fixture_roots::run(rest),
         "search" => search::run(rest),
         "search-tool" => search_tool::run(rest),
@@ -124,8 +127,9 @@ fn usage() {
                     (tool layer is off by default; contents requires explicit roots)\n\
                      (--omp-root repeats; any source flag reads only named roots;\n\
                      a published generation pins its address for every reader)\n\
-         ase show    <span:F:L:LEN|session:ID> [--role ROLE] [--ordinal A:B] [--explain]\n\
-                     [--content] [--generation G] [--json]\n\
+         ase show    <span:F:OFF:LEN|session:ID|file:N> [--role ROLE] [--ordinal A:B]\n\
+                     [--explain] [--content] [--generation G] [--limit N] [--json]\n\
+                     (--ordinal A:B is an inclusive 0-based file-ordinal range)\n\
          ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
                      (task:TOKEN reconciles a bare token across resolver signals; assignment is not motif membership)\n\
          ase verify  [--all | --sample N] [--index FILE] [--json]\n\
@@ -136,7 +140,7 @@ fn usage() {
          ase search-tool <QUERY> [--index FILE] [--phrase] [--top-k N] [--text] [--explain] [--json]\
                      (tool-postings only; never scans raw, never runs a found command; metadata-only output)\
          ase open    --event N --selector S --generation G [--index FILE] [--text]\n\
-                     [--session-args] [--content] [--json]\n\
+                     [--session-args] [--show-args] [--content] [--json]\n\
                     (--content prints tool fields only after verification on a tool-v1 selector)\n\
          (--generation G pins the active publication for show/resolve/work session; a stale locator exits 4)\n\
          ase shingle (--hash HASH | --event N) [--json]\n\
@@ -144,6 +148,7 @@ fn usage() {
          ase fixture --out DIR\n\
          ase fixture-address --out DIR\n\
          ase fixture-tool --out DIR\n\
+         ase fixture-ordinal --out DIR\n\
          ase fixture-roots --out DIR\n\
          ase audit  naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
          ase audit  delegation [--index FILE] [--explain] [--json]\n\

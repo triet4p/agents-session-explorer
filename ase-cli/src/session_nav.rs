@@ -47,7 +47,7 @@ fn refused(reason: &str, detail: &str, extra: Value) -> Value {
     value
 }
 
-fn snapshot(published: &Publication) -> Value {
+pub(crate) fn snapshot(published: &Publication) -> Value {
     json!({
         "generation": &published.generation,
         "address": published.address_path.to_string_lossy().replace('\\', "/"),

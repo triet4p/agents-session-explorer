@@ -7,10 +7,12 @@ use crate::cli_output::{emit, outln};
 use crate::index::{index_path, require_publication};
 use crate::session_nav::session_args;
 use crate::show::{freshness_json, span_label};
+use crate::show_nav::show_args;
 
 use ase_core::{err, EventKind, RawStore, Result};
+use ase_index::{FsRawStore, Index};
 use ase_ingest::{MODE_CONTENTS, MODE_METADATA};
-use ase_postings::{block_by_selector, is_tool_selector, record_by_selector};
+use ase_postings::{block_by_selector, is_tool_selector, record_by_selector, Publication};
 use ase_ingest::util::fnv64;
 use serde_json::{json, Value};
 
@@ -22,20 +24,22 @@ fn conflicting_text_flag(args: &[String]) -> Option<&'static str> {
     if !has(args, "--text") {
         return None;
     }
-    ["--json", "--content", "--session-args"]
+    ["--json", "--content", "--session-args", "--show-args"]
         .into_iter()
         .find(|flag| has(args, flag))
 }
 
 fn open_usage_text() -> &'static str {
     "ase open --event N --selector S --generation G [--index FILE] [--text]\n\
-     [--session-args] [--content] [--json]\n\
+     [--session-args] [--show-args] [--content] [--json]\n\
      --text prints the evidence status, block key, span, encoding and coordinate\n\
-     system, both hash checks and the freshness hint. It excludes --json, --content\n\
-     and --session-args. A tool-v1 selector re-derives one allowlisted field from raw;\n\
+     system, both hash checks and the freshness hint. It excludes --json, --content,\n\
+     --session-args and --show-args. A tool-v1 selector re-derives one allowlisted field from raw;\n\
      --content prints that field only after verification. No prose, signature or journal\n\
      path is printed by --text. A tool selector without a published tool layer reports\n\
-     layer_unavailable (reason tool_layer_not_published) with exit 4 before reading raw."
+     layer_unavailable (reason tool_layer_not_published) with exit 4 before reading raw.\n\
+     --show-args offers a pinned show command only after verification; its ordinal window\n\
+     re-derives no neighbouring event and is not a parent-graph verification."
 }
 
 pub(crate) fn open_usage() {
@@ -63,12 +67,13 @@ fn render_text(v: &Value) -> String {
         .unwrap_or(false);
     let mut out = format!(
         "open: status={status}\n\
-         block: generation={} event={} selector={}\n\
+         block: generation={} event={} file_ordinal={} selector={}\n\
          span: {} encoding={} coordinate={}\n\
          evidence: raw_span_hash_match={span_ok} block_digest_match={block_ok}\n\
          freshness: {} (metadata hint only; verification re-reads the current raw bytes)\n",
         v["generation"].as_str().unwrap_or(""),
         v["event"].as_u64().unwrap_or_default(),
+        v["file_ordinal"].as_u64().unwrap_or_default(),
         v["selector"].as_str().unwrap_or(""),
         v["span"].as_str().unwrap_or(""),
         v["encoding"].as_str().unwrap_or(""),
@@ -112,6 +117,22 @@ pub(crate) fn hash_bytes(hex: &str) -> Option<[u8; 8]> {
         out[i] = u8::from_str_radix(s, 16).ok()?;
     }
     Some(out)
+}
+/// Ordinal-window navigation is opt-in and composed only from a verified
+/// reopen, exactly like the released session locator flag.
+pub(crate) fn show_navigation(
+    idx: &Index,
+    store: &FsRawStore,
+    published: &Publication,
+    event: u32,
+    verified: bool,
+    args: &[String],
+) -> Result<Option<Value>> {
+    if !has(args, "--show-args") {
+        return Ok(None);
+    }
+    let index = index_path(args).to_string_lossy().into_owned();
+    Ok(Some(show_args(idx, store, published, event, verified, &index)?))
 }
 
 pub fn run(args: &[String]) -> Result<()> {
@@ -207,12 +228,14 @@ pub fn run(args: &[String]) -> Result<()> {
         let status = evidence_status(span_ok, field_ok);
         let verified = status == "verified_against_index_snapshot";
         let fresh = freshness_json(&idx, span.file);
+        let show_navigation = show_navigation(&idx, &store, &published, event, verified, args)?;
         let mut v = json!({
             "command": "open",
             "status": status,
             "generation": published.generation,
             "event": event,
             "selector": selector,
+            "file_ordinal": ev.ordinal(),
             "span": span_label(span),
             "kind": record.kind,
             "role": ev.role().label(),
@@ -246,6 +269,9 @@ pub fn run(args: &[String]) -> Result<()> {
             } else {
                 v["content_withheld"] = json!("tool field not verified against the pinned snapshot");
             }
+        }
+        if let Some(nav) = show_navigation {
+            v["show_args"] = nav;
         }
         if text {
             outln!("{}", render_text(&v));
@@ -285,12 +311,14 @@ pub fn run(args: &[String]) -> Result<()> {
     } else {
         None
     };
+    let show_navigation = show_navigation(&idx, &store, &published, event, verified, args)?;
     let mut v = json!({
         "command": "open",
         "status": status,
         "generation": published.generation,
         "event": event,
         "selector": selector,
+        "file_ordinal": ev.ordinal(),
         "span": span_label(span),
         "kind": record.kind,
         "role": record.role,
@@ -312,6 +340,9 @@ pub fn run(args: &[String]) -> Result<()> {
     });
     if let Some(nav) = navigation {
         v["session_args"] = nav;
+    }
+    if let Some(nav) = show_navigation {
+        v["show_args"] = nav;
     }
     if has(args, "--content") {
         let content = match extracted {
@@ -378,7 +409,7 @@ mod tests {
 
     #[test]
     fn test_text_conflicts_are_reported_before_index_access() {
-        for flag in ["--json", "--content", "--session-args"] {
+        for flag in ["--json", "--content", "--session-args", "--show-args"] {
             assert_eq!(
                 conflicting_text_flag(&args(&["--event", "7", "--text", flag])),
                 Some(flag)
@@ -399,7 +430,7 @@ mod tests {
             None
         );
         assert_eq!(
-            conflicting_text_flag(&args(&["--json", "--content", "--session-args"])),
+            conflicting_text_flag(&args(&["--json", "--content", "--session-args", "--show-args"])),
             None
         );
     }
@@ -411,8 +442,8 @@ mod tests {
         assert!(help.contains("--text"));
         assert!(help.contains("excludes --json, --content"));
         assert!(help.contains("--session-args"));
-        assert!(help.contains("No prose, signature"));
-        assert!(help.contains("tool-v1 selector"));
+        assert!(help.contains("--show-args"));
+        assert!(help.contains("neighbouring"));
     }
 
     #[test]
@@ -421,6 +452,7 @@ mod tests {
             "status": "unverified",
             "generation": "gen-0123456789abcdef",
             "event": 7,
+            "file_ordinal": 4,
             "selector": "block-v1|abc",
             "span": "span:0:12:34",
             "encoding": "jsonl.zst",
@@ -438,6 +470,7 @@ mod tests {
         assert!(text.contains("open: status=unverified"));
         assert!(text.contains("generation=gen-0123456789abcdef"));
         assert!(text.contains("event=7"));
+        assert!(text.contains("file_ordinal=4"));
         assert!(text.contains("selector=block-v1|abc"));
         assert!(text.contains("span:0:12:34"));
         assert!(text.contains("encoding=jsonl.zst"));

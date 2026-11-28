@@ -44,16 +44,18 @@ fn render_text(generation: &str, index: &str, hits: &[Value]) -> String {
     );
     for (rank, hit) in hits.iter().enumerate() {
         out.push_str(&format!(
-            "{}. role={} span={} freshness={} event={} selector={}\n",
+            "{}. role={} span={} freshness={} event={} file_ordinal={} selector={}\n",
             rank + 1,
             hit["role"].as_str().unwrap_or(""),
             hit["span"].as_str().unwrap_or(""),
             hit["freshness"].as_str().unwrap_or(""),
             hit["event"].as_u64().unwrap_or_default(),
+            hit["file_ordinal"].as_u64().unwrap_or_default(),
             hit["selector"].as_str().unwrap_or("")
         ));
     }
     out.push_str("note: the leading number is display order only; reopen by event, selector, generation and index");
+    out.push_str("note: hits are unverified index coordinates; only open re-derives a block from raw and enables navigation\n");
     out
 }
 
@@ -130,30 +132,29 @@ pub fn run(args: &[String]) -> Result<()> {
     let with_open_args = has(args, "--open-args");
     let index = index_path(args).to_string_lossy().into_owned();
     let hits = search(&published, &idx, &query, phrase, top_k)?;
-    let rendered: Vec<Value> = hits
-        .iter()
-        .map(|h| {
-            let fresh = freshness_json(&idx, h.span.file);
-            let mut hit_value = json!({
-                "event": h.event,
-                "span": span_label(h.span),
-                "selector": h.selector,
-                "role": h.role,
-                "session_local": h.session_local,
-                "parent_idx": h.parent_idx,
-                "block_hash": h.block_hash,
-                "score": h.score,
-                "encoding": h.encoding.label(),
-                "coordinate": h.encoding.coordinate(),
-                "freshness": fresh["status"]
-            });
-            if with_open_args {
-                hit_value["open_args"] =
-                    open_args(h.event, &h.selector, &published.generation, &index);
-            }
-            hit_value
-        })
-        .collect();
+    let mut rendered: Vec<Value> = Vec::with_capacity(hits.len());
+    for h in &hits {
+        let fresh = freshness_json(&idx, h.span.file);
+        let mut hit_value = json!({
+            "file_ordinal": idx.event(h.event)?.ordinal(),
+            "verification": "unverified_index_coordinate",
+            "event": h.event,
+            "span": span_label(h.span),
+            "selector": h.selector,
+            "role": h.role,
+            "session_local": h.session_local,
+            "parent_idx": h.parent_idx,
+            "block_hash": h.block_hash,
+            "score": h.score,
+            "encoding": h.encoding.label(),
+            "coordinate": h.encoding.coordinate(),
+            "freshness": fresh["status"]
+        });
+        if with_open_args {
+            hit_value["open_args"] = open_args(h.event, &h.selector, &published.generation, &index);
+        }
+        rendered.push(hit_value);
+    }
     if has(args, "--text") {
         outln!("{}", render_text(&published.generation, &index, &rendered));
         return Ok(());
@@ -165,6 +166,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "ranking: FTS5 bm25 ascending, tie-break by posting rowid; top-k fixed".to_string(),
         "no prose or snippet is stored or returned; open the selector from raw bytes".to_string(),
         format!("query digest {}", &query_hash[..12]),
+        "a hit is an index coordinate only; open re-derives the pinned block from raw before any navigation is offered".to_string(),
     ];
     if phrase {
         explain.push("query treated as one phrase".to_string());
@@ -241,6 +243,7 @@ mod tests {
         let hits = vec![
             json!({
                 "event": 7,
+                "file_ordinal": 3,
                 "span": "span:0:12:34",
                 "selector": "block-v1|first",
                 "role": "user",
@@ -252,6 +255,7 @@ mod tests {
             json!({
                 "event": 9,
                 "span": "span:1:56:78",
+                "file_ordinal": 5,
                 "selector": "block-v1|second",
                 "role": "assistant",
                 "freshness": "stale"
@@ -265,11 +269,11 @@ mod tests {
         );
         assert_eq!(
             lines[1],
-            "1. role=user span=span:0:12:34 freshness=fresh event=7 selector=block-v1|first"
+            "1. role=user span=span:0:12:34 freshness=fresh event=7 file_ordinal=3 selector=block-v1|first"
         );
         assert_eq!(
             lines[2],
-            "2. role=assistant span=span:1:56:78 freshness=stale event=9 selector=block-v1|second"
+            "2. role=assistant span=span:1:56:78 freshness=stale event=9 file_ordinal=5 selector=block-v1|second"
         );
         assert!(text.contains("display order only"));
         assert!(!text.contains("QUERY_CANARY"));

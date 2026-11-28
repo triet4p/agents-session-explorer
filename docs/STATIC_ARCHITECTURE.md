@@ -54,6 +54,8 @@ Cùng cổng phạm vi đó, bộ phân loại layout trong `ase-work` nhận da
 
 **Truy vấn công cụ:** `ase search-tool` nằm sau cùng một ranh giới publication và chỉ mở `tool.sqlite` đã validate; nó không dùng `FsRawStore`, không đi cây nguồn và không gọi prose search. Hit mang kind/provider/field/capability/tọa độ và `open_args` ghim generation; phần reopen và kiểm raw vẫn chỉ nằm ở `ase open`. Vì vậy search vẫn chạy khi raw fixture mất khả năng đọc, còn lỗi đọc/xác minh chỉ xuất hiện ở `open`.
 
+**Điều hướng ordinal:** hit prose/tool chỉ là tọa độ index với `file_ordinal` 0-based và `verification = unverified_index_coordinate`; `open` là nơi duy nhất re-derive một event/selector từ raw. Khi verified, `ase-cli/src/show_nav.rs` lấy cửa sổ `file_ordinal` quanh hit, chặn ở đoạn liên tục cùng session trong tệp (kể cả index có hai session trong một tệp) và ghép với bộ lọc session đã kiểm trong `session_nav.rs`. Mảng cờ `show` kết quả ghim `--index`/`--generation`, dùng `show --ordinal` tường minh thay vì 50 event đầu, và chỉ chọn `session:ID` khi header khai báo/khớp/duy nhất; ngược lại dùng `file:N` kèm lý do. Hit chưa verify không phát cờ nào. Cửa sổ chỉ là điều hướng: event lân cận và DAG không được coi là đã verify.
+
 **Giao thức đề xuất (không phụ thuộc backend):**
 
 1. Chụp manifest nguồn có provider, encoding, định danh nội bộ, size/mtime và giới hạn dòng hoàn chỉnh đã nhận; ghi config/schema/decoder/tokenizer. Giữ snapshot bất biến hoặc cấp cho các writer **cùng byte** từ một lần đọc; nếu đọc lượt hai thì kiểm digest luồng/phần đã nhận trước khi công bố. Phần đuôi chưa hoàn tất hoặc nguồn đổi giữa hai bước phải được ghi nhận và thử lại/giữ thế hệ cũ, không ghép im lặng.
