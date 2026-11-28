@@ -11,6 +11,7 @@ use crate::cli_output::outln;
 const TOP_LEVEL: &[&str] = &[
     "index", "show", "resolve", "verify", "bench-show", "fixture", "fixture-address",
     "fixture-roots", "fixture-tool",
+    "search-tool",
     "search", "open", "shingle", "bench-search", "audit", "fixture-naming",
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
     "fixture-delta", "motif", "export", "import", "join", "adapter", "work",
@@ -269,6 +270,7 @@ pub(crate) fn print_usage(path: &[&str]) {
     match path {
         ["index"] => crate::index::index_usage(),
         ["search"] => crate::search::search_usage(),
+        ["search-tool"] => crate::search_tool::search_tool_usage(),
         ["open"] => crate::open::open_usage(),
         ["work"] => crate::work::work_usage(),
         ["analytics"] => crate::analytics::analytics_usage(),

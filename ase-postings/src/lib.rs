@@ -16,7 +16,7 @@ pub use reader::{
 };
 
 pub use tool_layer::{
-    is_tool_selector, publication as tool_publication, record_by_selector, validate_meta,
-    write_tool_layer, ToolCounts, ToolWriterInput,
+    is_tool_selector, publication as tool_publication, record_by_selector, search_tool,
+    validate_meta, write_tool_layer, ToolCounts, ToolSearchHit, ToolWriterInput,
 };
 pub use writer::{write_postings, WriterInput, WriterStats};

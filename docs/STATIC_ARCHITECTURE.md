@@ -52,6 +52,8 @@ Cùng cổng phạm vi đó, bộ phân loại layout trong `ase-work` nhận da
 
 **Lớp tool tách biệt:** `ase index --tool-layer` mặc định `off`; `metadata` chỉ chiếu tên tool chuẩn hoá và trạng thái lỗi có kiểu, `contents` mới cho phép command/path và một phần text kết quả theo field allowlist đã công bố. Cùng một generation ghim address, postings prose/shingle và (khi bật) `tool.sqlite`; pointer và manifest cùng mang mode, phiên bản capability/policy/schema/selector, giới hạn và fingerprint, được kiểm trước khi đọc artifact. `contents` chỉ nhận root tường minh. Lỗi trước publish giữ pointer active cũ; DB cũ không bị sửa tại chỗ và không có root ngầm cho việc nâng cấp. `open` với selector `tool-v1` kiểm mapping, checksum span, kind/selector và digest field trích lại từ raw trước khi `--content` được phép in giá trị.
 
+**Truy vấn công cụ:** `ase search-tool` nằm sau cùng một ranh giới publication và chỉ mở `tool.sqlite` đã validate; nó không dùng `FsRawStore`, không đi cây nguồn và không gọi prose search. Hit mang kind/provider/field/capability/tọa độ và `open_args` ghim generation; phần reopen và kiểm raw vẫn chỉ nằm ở `ase open`. Vì vậy search vẫn chạy khi raw fixture mất khả năng đọc, còn lỗi đọc/xác minh chỉ xuất hiện ở `open`.
+
 **Giao thức đề xuất (không phụ thuộc backend):**
 
 1. Chụp manifest nguồn có provider, encoding, định danh nội bộ, size/mtime và giới hạn dòng hoàn chỉnh đã nhận; ghi config/schema/decoder/tokenizer. Giữ snapshot bất biến hoặc cấp cho các writer **cùng byte** từ một lần đọc; nếu đọc lượt hai thì kiểm digest luồng/phần đã nhận trước khi công bố. Phần đuôi chưa hoàn tất hoặc nguồn đổi giữa hai bước phải được ghi nhận và thử lại/giữ thế hệ cũ, không ghép im lặng.

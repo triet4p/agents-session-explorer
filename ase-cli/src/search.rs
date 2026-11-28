@@ -84,7 +84,7 @@ fn unavailable_value(command: &str, reason: &str) -> Value {
 
 /// Ready-to-use `open` arguments for one hit. Only the four pinned coordinates
 /// and the exact index path are emitted: no query, prose, or source path.
-fn open_args(event: u32, selector: &str, generation: &str, index: &str) -> Value {
+pub(crate) fn open_args(event: u32, selector: &str, generation: &str, index: &str) -> Value {
     json!({
         "event": event,
         "selector": selector,

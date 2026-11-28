@@ -308,6 +308,36 @@ A tool selector against an index published with `--tool-layer off` reports
 reading raw: reindex the same explicit roots with a tool layer instead of
 treating the missing layer as zero hits.
 
+### Query the tool layer
+
+`ase search-tool <QUERY> --index FILE` is an explicit tool search, separate
+from prose `ase search`. It queries only the validated tool postings artifact
+in the pinned generation: it never scans raw sources or a directory tree,
+never executes a found command and never falls back to prose or another
+provider/scope. `--phrase` treats the query as one exact phrase, `--top-k`
+bounds hits, and `--text` gives a metadata-only hit list.
+
+```powershell
+$hits = & $ase search-tool 'SYNTHETIC CMD ALPHA' --index $toolIndex --json | ConvertFrom-Json
+& $ase open @($hits.hits[0].open_args.flags) --json
+```
+
+Every hit reports call/result kind, provider, effective scope/capability and
+coordinates, plus `open_args` pinning the generation. Default JSON and `--text`
+never print the query, a command, path, result text or a snippet; only
+`ase open ... --content` reveals one allowlisted field after verification.
+The tokenizer is unicode61 with diacritics retained: terms are quoted exact
+tokens combined with AND, path separators (`\`, `/`, `:`, `.`) split tokens,
+and field character limits are name 64, command 4096, path 2048 and text 8192
+with over-long values truncated and counted at build time. In `metadata` mode
+only tool name and typed status are searchable: command, path and free-text
+error/output are absent there, and zero hits do not mean contents were
+searched. A missing, mismatched or failed publication reports
+`layer_unavailable` with exit `4` instead of an empty hit list. An index built
+before this layer (or with `--tool-layer off`) keeps its address/prose reads
+and old `open_args` flags; old readers ignore the extra `tool` field and never
+claim to read the new layer.
+
 ## Build from source
 
 Requirements:
@@ -342,7 +372,7 @@ runs, so rebuilding will not reproduce the published digest.
 | Area | Commands and purpose |
 |---|---|
 | Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. `--tool-layer off|metadata|contents` is off by default and publishes an optional versioned tool artifact with explicit roots. One generation is published atomically behind `<index>.pub.json`. |
-| Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
+| Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
 | Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |

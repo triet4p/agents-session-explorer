@@ -55,6 +55,7 @@ mod open;
 mod resolve;
 mod resolve_fixture;
 mod search;
+mod search_tool;
 mod session_nav;
 mod shingle;
 mod show;
@@ -84,6 +85,7 @@ fn main() {
         "fixture-tool" => fixture::run_tool(rest),
         "fixture-roots" => fixture_roots::run(rest),
         "search" => search::run(rest),
+        "search-tool" => search_tool::run(rest),
         "open" => open::run(rest),
         "shingle" => shingle::run(rest),
         "bench-search" => bench::run_search(rest),
@@ -131,6 +133,8 @@ fn usage() {
          ase bench-show [--n N] [--seed N] [--index FILE] [--json]\n\
          ase search  <QUERY> [--index FILE] [--phrase] [--top-k N] [--text] [--explain] [--open-args] [--json]\n\
                      (--text is metadata-only and excludes --json, --open-args and --explain)\n\
+         ase search-tool <QUERY> [--index FILE] [--phrase] [--top-k N] [--text] [--explain] [--json]\
+                     (tool-postings only; never scans raw, never runs a found command; metadata-only output)\
          ase open    --event N --selector S --generation G [--index FILE] [--text]\n\
                      [--session-args] [--content] [--json]\n\
                     (--content prints tool fields only after verification on a tool-v1 selector)\n\

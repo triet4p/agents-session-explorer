@@ -12,7 +12,7 @@ use ase_core::{
 use ase_ingest::tool_projection::{
     field_digest, limits, parse_mode, tool_candidates, ToolField, MODE_METADATA, MODE_OFF,
 };
-use ase_index::{sha256_hex, DecodedCorpus};
+use ase_index::{sha256_hex, DecodedCorpus, Index};
 use rusqlite::{params, Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -369,4 +369,118 @@ pub fn record_by_selector(
         Some(row) => row.map(Some).map_err(|e| err(format!("tool record row: {e}"))),
         None => Ok(None),
     }
+}
+
+/// Metadata-only hit from the opt-in tool FTS. No field value is carried.
+#[derive(Clone, Debug)]
+pub struct ToolSearchHit {
+    pub rowid: i64,
+    pub event: u32,
+    pub selector: String,
+    pub provider: Provider,
+    pub field: ToolField,
+    pub kind: String,
+    pub mode: String,
+    pub truncated: bool,
+    pub score: f64,
+    pub span: SpanRef,
+    pub session_local: u32,
+    pub parent_idx: u32,
+}
+
+/// Search only the validated tool artifact of one publication. This query
+/// never reads raw source bytes, walks a source tree or falls back to prose.
+/// A publication without a tool layer is an error, not an empty hit set.
+pub fn search_tool(
+    published: &Publication,
+    index: &Index,
+    query: &str,
+    phrase: bool,
+    top_k: u32,
+) -> Result<Vec<ToolSearchHit>> {
+    let expression = crate::reader::match_expression(query, phrase)?;
+    let path = published
+        .tool_path
+        .as_ref()
+        .ok_or_else(|| err("tool_layer_unavailable"))?;
+    if published.tool.is_none() {
+        return Err(err("tool_layer_unavailable"));
+    }
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| err(format!("open tool db: {e}")))?;
+    let mut stmt = db
+        .prepare(
+            "SELECT tf.rowid, tf.event_idx, tf.selector, tf.provider, tf.field, tf.kind,
+                    tf.mode, bm25(fts_tool) AS score, tf.file, tf.span_off, tf.span_len,
+                    tf.truncated, tf.session_local, tf.parent_idx
+             FROM fts_tool JOIN tool_fields tf ON tf.rowid = fts_tool.rowid
+             WHERE fts_tool MATCH ?1 AND tf.generation = ?2
+             ORDER BY score, tf.rowid LIMIT ?3",
+        )
+        .map_err(|e| err(format!("tool search prepare: {e}")))?;
+    let rows = stmt
+        .query_map(
+            params![expression, published.generation, top_k as i64],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, u32>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, String>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, f64>(7)?,
+                    r.get::<_, u32>(8)?,
+                    r.get::<_, i64>(9)? as u64,
+                    r.get::<_, u32>(10)?,
+                    r.get::<_, i64>(11)? != 0,
+                    r.get::<_, u32>(12)?,
+                    r.get::<_, u32>(13)?,
+                ))
+            },
+        )
+        .map_err(|e| err(format!("tool search: {e}")))?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (
+            rowid, event, selector, provider_label, field_label, kind, mode, score, file, off, len,
+            truncated, session_local, parent_idx,
+        ) = row.map_err(|e| err(format!("tool search row: {e}")))?;
+        let provider = match provider_label.as_str() {
+            "omp" => Provider::Omp,
+            "codex" => Provider::Codex,
+            other => return Err(err(format!("tool search unknown provider: {other}"))),
+        };
+        let field = field_from_label(&field_label)
+            .ok_or_else(|| err(format!("tool search unknown field: {field_label}")))?;
+        if field.mode() != mode {
+            return Err(err("tool field mode differs from projection"));
+        }
+        if kind != "call" && kind != "result" {
+            return Err(err("tool field kind differs from projection"));
+        }
+        if event >= index.event_count {
+            return Err(err("tool postings event index outside pinned address"));
+        }
+        let span = index.event(event)?.span();
+        if span.file != file || span.off != off || span.len != len {
+            return Err(err("tool postings span differs from pinned address"));
+        }
+        out.push(ToolSearchHit {
+            rowid,
+            event,
+            selector,
+            provider,
+            field,
+            kind,
+            mode,
+            truncated,
+            score,
+            span,
+            session_local,
+            parent_idx,
+        });
+    }
+    Ok(out)
 }
