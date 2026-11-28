@@ -32,6 +32,7 @@ pub(crate) struct IndexedJournals {
 
 pub(crate) struct IndexedJournal {
     pub(crate) file_id: u32,
+    pub(crate) root: String,
     pub(crate) rel: String,
 }
 
@@ -299,10 +300,10 @@ pub(crate) fn indexed_journals(scope: &ProjectScope) -> Result<IndexedJournals> 
         }
         omp += 1;
         let path = file.path();
-        let Some(rel) = scope
+        let Some((root, rel)) = scope
             .roots
             .iter()
-            .find_map(|root| relative_to(root, Path::new(path)))
+            .find_map(|root| relative_to(root, Path::new(path)).map(|rel| (identity(root).join("/"), rel)))
         else {
             outside += 1;
             continue;
@@ -314,8 +315,8 @@ pub(crate) fn indexed_journals(scope: &ProjectScope) -> Result<IndexedJournals> 
             continue;
         }
         guard_source(path, &mut checked)?;
+        files.push(IndexedJournal { file_id, root, rel });
         inside += 1;
-        files.push(IndexedJournal { file_id, rel });
     }
     let report = json!({
         "index_files_omp": omp,

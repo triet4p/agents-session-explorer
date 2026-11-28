@@ -15,8 +15,8 @@ use std::collections::BTreeSet;
 use std::fs;
 use crate::config;
 use crate::journal_projection::{
-    load_work, parse_work_window, project_work_file, read_jsonl, validate_work_projection,
-    ProjectedWork, SelectedWork, WorkFile,
+    layout_report, layout_selection, work_file, load_work, parse_work_window, project_work_file,
+    read_jsonl, validate_work_projection, ProjectedWork, SelectedWork, WorkFile,
 };
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::{emit, outln};
@@ -27,9 +27,10 @@ use crate::show::unique_session;
 pub(crate) fn work_usage() {
     outln!(
         "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
-         [--out ROWS.jsonl] [--limit N] [--json]\n\
+         [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
          (journals come from the index; recorded publication roots set the scope,\n\
-         --omp-root only narrows it, and no env/home source is read)\n\
+         --omp-root only narrows it; --layout selects a layout when evidence is mixed,\n\
+         and no env/home source is read)\n\
          ase work session (--session ID | --file N) [--leaf ENTRY_ID] [--omp-root DIR]\n\
          [--generation G] [--out PROJECTION.json] [--json]\n\
          ase work reopen PROJECTION.json [--index FILE] [--json]\n\
@@ -77,27 +78,22 @@ fn header_events(idx: &Index) -> Result<std::collections::BTreeMap<u32, u32>> {
 fn collect_work_files(
     idx: &Index,
     indexed: &IndexedJournals,
+    layout: &ase_work::layout::Selection,
     window: Option<Window>,
     limit: Option<usize>,
 ) -> Result<SelectedWork> {
     let headers = header_events(idx)?;
-    let mut roots: std::collections::BTreeMap<String, (u32, ase_work::util::Layout, bool)> =
+    let mut roots: std::collections::BTreeMap<String, (WorkFile, bool)> =
         std::collections::BTreeMap::new();
     let mut subagents: Vec<WorkFile> = Vec::new();
     let mut scanned = 0u64;
     let mut outside = 0u64;
     let mut missing = 0u64;
-    let mut unclassified = 0u64;
-    for journal in &indexed.files {
-        let file_id = journal.file_id;
-        let rel = journal.rel.clone();
-        let Some(layout) = ase_work::layout(&rel) else {
-            unclassified += 1;
-            continue;
-        };
-        if layout.kind == "root" {
+    for item in &layout.files {
+        let file = work_file(indexed, item)?;
+        if file.layout.kind == "root" {
             scanned += 1;
-            let Some(header) = headers.get(&file_id) else {
+            let Some(header) = headers.get(&file.file_id) else {
                 missing += 1;
                 continue;
             };
@@ -110,27 +106,20 @@ fn collect_work_files(
                 outside += 1;
                 continue;
             }
-            roots.insert(layout.tree_relpath.clone(), (file_id, layout, true));
+            roots.insert(item.tree_key.clone(), (file, true));
         } else {
-            subagents.push(WorkFile { file_id, rel, layout });
+            subagents.push(file);
         }
     }
-    let selected_roots = roots.values().filter(|(_, _, selected)| *selected).count() as u64;
+    let selected_roots = roots.values().filter(|(_, selected)| *selected).count() as u64;
     let mut files: Vec<WorkFile> = Vec::new();
-    for (file_id, layout, selected) in roots.values() {
+    for (file, selected) in roots.values() {
         if *selected {
-            files.push(WorkFile {
-                file_id: *file_id,
-                rel: layout.tree_relpath.clone(),
-                layout: layout.clone(),
-            });
+            files.push(file.clone());
         }
     }
     for sub in subagents {
-        let Some((_, _, selected)) = roots.get(&sub.layout.tree_relpath) else {
-            continue;
-        };
-        if *selected {
+        if roots.get(&sub.tree_key).is_some_and(|(_, selected)| *selected) {
             files.push(sub);
         }
     }
@@ -147,7 +136,9 @@ fn collect_work_files(
         index_files_omp: indexed.report["index_files_omp"].as_u64().unwrap_or(0),
         index_files_in_scope: indexed.report["index_files_in_scope"].as_u64().unwrap_or(0),
         index_files_outside_scope: indexed.report["index_files_outside_scope"].as_u64().unwrap_or(0),
-        layout_unclassified: unclassified,
+        layout_unclassified: layout.rejected.len() as u64,
+        layout_orphan_children: layout.rejected.iter().filter(|r| r.reason == "orphan_child").count() as u64,
+        layout_rejected: layout.rejected.len() as u64,
     })
 }
 
@@ -155,9 +146,10 @@ fn collect_work_files(
 fn cmd_work_project(args: &[String]) -> Result<()> {
     let scope = index_scope::load(args, "work project")?;
     let indexed = index_scope::indexed_journals(&scope)?;
+    let layout = layout_selection(&indexed, args)?;
     let window = parse_work_window(args)?;
     let limit = opt(args, "--limit").and_then(|s| s.parse::<usize>().ok());
-    let selected = collect_work_files(&scope.idx, &indexed, window, limit)?;
+    let selected = collect_work_files(&scope.idx, &indexed, &layout, window, limit)?;
     let projected: Vec<ProjectedWork> = selected
         .files
         .par_iter()
@@ -230,7 +222,7 @@ fn cmd_work_project(args: &[String]) -> Result<()> {
         "compatible_reference_rule": ase_work::COMPATIBLE_REFERENCE_RULE,
         "generation": &scope.generation,
         "window": window_value,
-        "selection_rule": "source tree = root journal <project>/<name>.jsonl plus every *.jsonl under <project>/<name>/; selected when root session timestamp is in [start, end) UTC; all files of a selected tree are read",
+        "selection_rule": "source tree is a collection root <project>/<name>.jsonl or a direct root <name>.jsonl with children under its stem directory; indexed evidence picks one layout, --layout selects it when mixed; root selection uses the header timestamp in [start, end) UTC and reads every file of a selected tree",
         "task_dependency": "none",
         "resolver_membership": "not_read",
         "limited": limit.is_some(),
@@ -243,6 +235,7 @@ fn cmd_work_project(args: &[String]) -> Result<()> {
             Value::Array(Vec::new())
         }
     });
+    value["layout"] = layout_report(&layout)?;
     value["source_scope"] = scope.report.clone();
     value["index_scope"] = indexed.report.clone();
     value["applied_filters"] = scope.report["filter_roots"].clone();
@@ -250,7 +243,9 @@ fn cmd_work_project(args: &[String]) -> Result<()> {
         "index_files_omp": selected.index_files_omp,
         "index_files_in_scope": selected.index_files_in_scope,
         "index_files_outside_scope": selected.index_files_outside_scope,
-        "layout_unclassified": selected.layout_unclassified
+        "layout_unclassified": selected.layout_unclassified,
+        "layout_orphan_children": selected.layout_orphan_children,
+        "layout_rejected": selected.layout_rejected
     });
     emit(&value, args);
     Ok(())

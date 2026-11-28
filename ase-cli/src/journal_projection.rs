@@ -12,13 +12,19 @@ use std::fs;
 use std::sync::Arc;
 use crate::cli_option::opt;
 use crate::index::{open_address, resolve_source};
+use ase_work::layout::{self, ClassifiedJournal, Selection};
+use crate::index_scope::IndexedJournals;
+use serde_json::Value;
 
 // ---------------------------------------------------------- work projection
 
+#[derive(Clone)]
 pub(crate) struct WorkFile {
     pub(crate) file_id: u32,
     pub(crate) rel: String,
     pub(crate) layout: ase_work::util::Layout,
+    pub(crate) project: String,
+    pub(crate) tree_key: String,
 }
 
 pub(crate) struct SelectedWork {
@@ -31,11 +37,66 @@ pub(crate) struct SelectedWork {
     pub(crate) index_files_in_scope: u64,
     pub(crate) index_files_outside_scope: u64,
     pub(crate) layout_unclassified: u64,
+    pub(crate) layout_orphan_children: u64,
+    pub(crate) layout_rejected: u64,
 }
 
 pub(crate) struct ProjectedWork {
     pub(crate) projection: JournalProjection,
     pub(crate) entry: ManifestEntry,
+}
+
+
+/// Resolve the optional explicit layout choice shared by the project commands.
+pub(crate) fn layout_selection(indexed: &IndexedJournals, args: &[String]) -> Result<Selection> {
+    let explicit = match opt(args, "--layout") {
+        Some(value) => Some(
+            layout::Mode::parse(&value)
+                .ok_or_else(|| err(format!("--layout must be collection or direct, got {value}")))?,
+        ),
+        None => None,
+    };
+    let paths = indexed
+        .files
+        .iter()
+        .map(|journal| layout::JournalPath {
+            root: journal.root.clone(),
+            rel: journal.rel.clone(),
+        })
+        .collect::<Vec<_>>();
+    layout::classify(&paths, explicit)
+}
+
+
+pub(crate) fn layout_report(selection: &Selection) -> Result<Value> {
+    serde_json::to_value(selection).map_err(|e| err(format!("serialize layout report: {e}")))
+}
+
+
+/// Reattach a pinned index file id to one classified journal path.
+pub(crate) fn work_file(indexed: &IndexedJournals, item: &ClassifiedJournal) -> Result<WorkFile> {
+    let file_id = indexed
+        .files
+        .iter()
+        .find(|journal| journal.root == item.root && journal.rel == item.rel)
+        .map(|journal| journal.file_id)
+        .ok_or_else(|| err(format!("classified journal not found in index scope: {}", item.rel)))?;
+    let tree_stem = item
+        .tree_relpath
+        .strip_suffix(".jsonl")
+        .unwrap_or(&item.tree_relpath)
+        .to_string();
+    Ok(WorkFile {
+        file_id,
+        rel: item.rel.clone(),
+        layout: ase_work::util::Layout {
+            kind: item.kind,
+            tree_relpath: item.tree_relpath.clone(),
+            tree_stem,
+        },
+        project: item.project.clone(),
+        tree_key: item.tree_key.clone(),
+    })
 }
 
 

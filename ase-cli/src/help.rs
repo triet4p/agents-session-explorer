@@ -187,9 +187,9 @@ const ADAPTER_USAGE: &str = "ase adapter omp-stock (--session ID | --file N | --
      claims stay advisory; reopen reads saved advisory claims)";
 const WORK_PROJECT_USAGE: &str =
     "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
-     [--out ROWS.jsonl] [--limit N] [--json]\n\
+     [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
      (journals come from the index; recorded publication roots set the scope,\n\
-     --omp-root only narrows it, and no env/home source is read)";
+     --omp-root only narrows it; --layout selects a layout when evidence is mixed)";
 const WORK_SESSION_USAGE: &str =
     "ase work session (--session ID | --file N) [--leaf ENTRY_ID]\n\
      [--generation G] [--omp-root DIR] [--out PROJECTION.json] [--json]\n\
@@ -203,9 +203,9 @@ const WORK_DELTA_USAGE: &str = "ase work delta --task TOKEN [--project PROJECT] 
      (explicit attempts of one dispatch-confirmed project/task; task order by dispatch time)";
 const ANALYTICS_PROJECT_USAGE: &str =
     "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
-     [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--json]\n\
+     [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
      (journals come from the index; recorded publication roots set the scope,\n\
-     --omp-root only narrows it, and no env/home source is read)";
+     --omp-root only narrows it; --layout selects a layout when evidence is mixed)";
 const ANALYTICS_SESSION_USAGE: &str =
     "ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
      [--omp-root DIR] [--out ROW.json] [--json]";

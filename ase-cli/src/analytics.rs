@@ -11,22 +11,32 @@ use serde_json::json;
 use std::fs;
 use crate::config;
 use crate::journal_projection::{
-    load_work, parse_work_window, project_work_file, read_jsonl, validate_work_projection,
-    ProjectedWork, SelectedWork, WorkFile,
+    layout_report, layout_selection, work_file, load_work, parse_work_window, project_work_file,
+    read_jsonl, validate_work_projection, ProjectedWork, SelectedWork, WorkFile,
 };
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::{emit, outln};
 use crate::show::unique_session;
 use crate::index_scope::{self, IndexedJournals};
 
+/// Session-level reports keep deriving their label from the recorded tree path.
+fn analytics_project_of_tree(tree_relpath: &str) -> Option<String> {
+    tree_relpath
+        .split('/')
+        .next()
+        .filter(|segment| !segment.is_empty())
+        .map(str::to_string)
+}
+
 // -------------------------------------------------------- runtime analytics
 
 pub(crate) fn analytics_usage() {
     outln!(
         "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
-         [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--json]\n\
+         [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
          (journals come from the index; recorded publication roots set the scope,\n\
-         --omp-root only narrows it, and no env/home source is read)\n\
+         --omp-root only narrows it; --layout selects a layout when evidence is mixed,\n\
+         and no env/home source is read)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
@@ -53,16 +63,6 @@ pub fn run(args: &[String]) -> Result<()> {
 }
 
 
-/// Project provenance is the first path segment of the locked tree layout,
-/// never a model name, session title or adapter candidate. Absence stays an
-/// explicit unknown group in the analytics layer.
-fn analytics_project_of_tree(tree_relpath: &str) -> Option<String> {
-    tree_relpath
-        .split('/')
-        .next()
-        .filter(|segment| !segment.is_empty())
-        .map(str::to_string)
-}
 
 
 /// Analytics window selection follows the contracted `message.timestamp`
@@ -73,37 +73,26 @@ fn analytics_project_of_tree(tree_relpath: &str) -> Option<String> {
 /// `ase work project` keeps its separate header-time selection contract.
 fn collect_analytics_files(
     indexed: &IndexedJournals,
+    layout: &ase_work::layout::Selection,
     limit: Option<usize>,
 ) -> Result<SelectedWork> {
-    let mut roots: std::collections::BTreeMap<String, (u32, ase_work::util::Layout)> =
+    let mut roots: std::collections::BTreeMap<String, WorkFile> =
         std::collections::BTreeMap::new();
     let mut subagents: Vec<WorkFile> = Vec::new();
     let mut scanned = 0u64;
-    let mut unclassified = 0u64;
-    for journal in &indexed.files {
-        let file_id = journal.file_id;
-        let rel = journal.rel.clone();
-        let Some(layout) = ase_work::layout(&rel) else {
-            unclassified += 1;
-            continue;
-        };
-        if layout.kind == "root" {
+    for item in &layout.files {
+        let file = work_file(indexed, item)?;
+        if file.layout.kind == "root" {
             scanned += 1;
-            roots.insert(layout.tree_relpath.clone(), (file_id, layout));
+            roots.insert(item.tree_key.clone(), file);
         } else {
-            subagents.push(WorkFile { file_id, rel, layout });
+            subagents.push(file);
         }
     }
-    let mut files: Vec<WorkFile> = roots
-        .values()
-        .map(|(file_id, layout)| WorkFile {
-            file_id: *file_id,
-            rel: layout.tree_relpath.clone(),
-            layout: layout.clone(),
-        })
-        .collect();
+    let selected_trees: std::collections::BTreeSet<String> = roots.keys().cloned().collect();
+    let mut files: Vec<WorkFile> = roots.into_values().collect();
     for sub in subagents {
-        if roots.contains_key(&sub.layout.tree_relpath) {
+        if selected_trees.contains(&sub.tree_key) {
             files.push(sub);
         }
     }
@@ -120,7 +109,9 @@ fn collect_analytics_files(
         index_files_omp: indexed.report["index_files_omp"].as_u64().unwrap_or(0),
         index_files_in_scope: indexed.report["index_files_in_scope"].as_u64().unwrap_or(0),
         index_files_outside_scope: indexed.report["index_files_outside_scope"].as_u64().unwrap_or(0),
-        layout_unclassified: unclassified,
+        layout_unclassified: layout.rejected.len() as u64,
+        layout_orphan_children: layout.rejected.iter().filter(|r| r.reason == "orphan_child").count() as u64,
+        layout_rejected: layout.rejected.len() as u64,
     })
 }
 
@@ -128,9 +119,10 @@ fn collect_analytics_files(
 fn cmd_analytics_project(args: &[String]) -> Result<()> {
     let scope = index_scope::load(args, "analytics project")?;
     let indexed = index_scope::indexed_journals(&scope)?;
+    let layout = layout_selection(&indexed, args)?;
     let window = parse_work_window(args)?;
     let limit = opt(args, "--limit").and_then(|s| s.parse::<usize>().ok());
-    let selected = collect_analytics_files(&indexed, limit)?;
+    let selected = collect_analytics_files(&indexed, &layout, limit)?;
     let projected: Vec<ProjectedWork> = selected
         .files
         .par_iter()
@@ -140,10 +132,11 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         .iter()
         .zip(selected.files.iter())
         .map(|(item, file)| {
-            JournalAnalytics::new(
-                item.projection.clone(),
-                analytics_project_of_tree(&file.layout.tree_relpath),
-            )
+            let mut row = JournalAnalytics::new(item.projection.clone(), Some(file.project.clone()));
+            if layout.mode == ase_work::layout::DIRECT {
+                row.project_source = ase_work::DIRECT_PROJECT_PROVENANCE.to_string();
+            }
+            row
         })
         .collect();
     let report = aggregate(&rows);
@@ -173,6 +166,7 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
     value["generation"] = json!(&scope.generation);
     value["source_scope"] = scope.report.clone();
     value["index_scope"] = indexed.report.clone();
+    value["layout"] = layout_report(&layout)?;
     value["applied_filters"] = scope.report["filter_roots"].clone();
     value["selection"] = json!({
         "scanned": selected.root_journals_scanned,
@@ -183,6 +177,8 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         "index_files_in_scope": selected.index_files_in_scope,
         "index_files_outside_scope": selected.index_files_outside_scope,
         "layout_unclassified": selected.layout_unclassified,
+        "layout_orphan_children": selected.layout_orphan_children,
+        "layout_rejected": selected.layout_rejected,
         "root_selection": "all-root-journals; period totals filtered on message.timestamp"
     });
     if !has(args, "--json") {

@@ -14,6 +14,7 @@
 pub mod compare;
 pub mod analytics;
 pub mod delta;
+pub mod layout;
 pub mod model;
 pub mod project;
 pub mod reopen;
@@ -26,8 +27,8 @@ pub use compare::{compare, Comparison, ReferenceRow};
 pub use analytics::{
     aggregate, reconciled, AnalyticsBucket, AnalyticsContract, AnalyticsReport, BucketStats,
     Coverage, JournalAnalytics, Reconciliation, WindowJson, ANALYTICS_RULE, ANALYTICS_VERSION,
-    CLOCK_END_FIELD, CLOCK_START_FIELD, COST_FIELD, DURATION_FIELD, LATENCY_FIELD,
-    PERIOD_FIELD, PROJECT_PROVENANCE, UNKNOWN_MODEL, UNKNOWN_PROJECT,
+    CLOCK_END_FIELD, CLOCK_START_FIELD, COST_FIELD, DIRECT_PROJECT_PROVENANCE, DURATION_FIELD,
+    LATENCY_FIELD, PERIOD_FIELD, PROJECT_PROVENANCE, UNKNOWN_MODEL, UNKNOWN_PROJECT,
 };
 pub use delta::{
     attempt_delta, order_attempts, AttemptDelta, AttemptOrder, AttemptOrderKey, AttemptSide,
@@ -40,4 +41,8 @@ pub use reopen::{reopen_bytes, ReopenReport};
 pub use util::{
     canonical_manifest_entry, filename_timestamp, format_iso_ms, layout, manifest_digest,
     parse_ts_opt, relpath, sha256_hex, source_id,
+};
+pub use layout::{
+    classify, ClassifiedJournal, JournalPath, Mode, RejectedPath, RootEvidence, Selection,
+    COLLECTION, DIRECT,
 };

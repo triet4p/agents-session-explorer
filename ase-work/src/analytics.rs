@@ -24,6 +24,7 @@ pub const LATENCY_FIELD: &str = "message.ttft";
 pub const CLOCK_START_FIELD: &str = "message.timestamp";
 pub const CLOCK_END_FIELD: &str = "message.completedAt";
 pub const PROJECT_PROVENANCE: &str = "tree-layout:<project>/<name>.jsonl";
+pub const DIRECT_PROJECT_PROVENANCE: &str = "direct-layout:<root>/<journal>.jsonl";
 const AMOUNT_EPSILON: f64 = 1e-9;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
