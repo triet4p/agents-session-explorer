@@ -29,6 +29,19 @@ pub struct ArtifactRef {
     pub sha256: String,
 }
 
+/// Versioned metadata of the separate tool artifact. Older publications omit
+/// the field and stay readable; no tool layer is implied.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ToolPublication {
+    pub mode: String,
+    pub schema: u32,
+    pub versions: BTreeMap<String, String>,
+    pub limits: BTreeMap<String, u64>,
+    pub counts: BTreeMap<String, u64>,
+    pub policy_fingerprint: String,
+    pub artifact: ArtifactRef,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Pointer {
     pub magic: String,
@@ -42,6 +55,8 @@ pub struct Pointer {
     pub full_footprint_bytes: u64,
     pub versions: BTreeMap<String, String>,
     pub counts: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool: Option<ToolPublication>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -75,13 +90,18 @@ pub struct Manifest {
     /// without the field stay readable; readers never rescan the tree.
     #[serde(default)]
     pub sources: Vec<ase_ingest::source::RootReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool: Option<ToolPublication>,
 }
+
 
 #[derive(Clone, Debug)]
 pub struct Publication {
     pub generation: String,
     pub address_path: PathBuf,
     pub postings_path: PathBuf,
+    pub tool_path: Option<PathBuf>,
+    pub tool: Option<ToolPublication>,
     pub manifest_path: PathBuf,
     pub manifest: Manifest,
     pub pointer: Pointer,
@@ -100,6 +120,7 @@ pub enum Unavailable {
     ManifestDigestMismatch,
     GenerationMismatch,
     MetaMismatch(String),
+    ToolMeta(String),
     VersionMismatch,
     Io(String),
 }
@@ -118,6 +139,7 @@ impl Unavailable {
             Unavailable::ManifestDigestMismatch => "manifest_digest_mismatch",
             Unavailable::GenerationMismatch => "generation_mismatch",
             Unavailable::MetaMismatch(_) => "meta_mismatch",
+            Unavailable::ToolMeta(_) => "tool_meta_mismatch",
             Unavailable::VersionMismatch => "version_mismatch",
             Unavailable::Io(_) => "io_error",
         }
@@ -132,6 +154,7 @@ impl fmt::Display for Unavailable {
             | Unavailable::BadPointer(s)
             | Unavailable::BadPath(s)
             | Unavailable::MetaMismatch(s)
+            | Unavailable::ToolMeta(s)
             | Unavailable::Io(s) => write!(f, "({s})"),
             _ => Ok(()),
         }
@@ -240,6 +263,7 @@ pub fn tombstone(index: &Path, reason: &str) -> Result<()> {
         manifest: empty,
         full_footprint_bytes: 0,
         versions: BTreeMap::new(),
+        tool: None,
         counts: BTreeMap::new(),
     };
     write_pointer(index, &pointer)
@@ -350,10 +374,33 @@ pub fn open(index: &Path) -> Result<Option<Publication>, Unavailable> {
             return Err(Unavailable::VersionMismatch);
         }
     }
+
+    let tool = match (&pointer.tool, &manifest.tool) {
+        (Some(pointer_tool), Some(manifest_tool)) if pointer_tool == manifest_tool => {
+            Some(manifest_tool.clone())
+        }
+        (None, None) => None,
+        _ => return Err(Unavailable::ToolMeta("pointer/manifest tool metadata differ".to_string())),
+    };
+    let tool_path = if let Some(tool_ref) = &tool {
+        let path = check_artifact(&tool_ref.artifact, base)?;
+        crate::tool_layer::validate_meta(
+            &path,
+            &pointer.generation,
+            &manifest.core_digest,
+            tool_ref,
+        )
+        .map_err(|e| Unavailable::ToolMeta(e.0))?;
+        Some(path)
+    } else {
+        None
+    };
     Ok(Some(Publication {
         generation: pointer.generation.clone(),
         address_path,
         postings_path,
+        tool_path,
+        tool,
         manifest_path,
         manifest,
         pointer: pointer.clone(),

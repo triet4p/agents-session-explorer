@@ -91,3 +91,56 @@ pub fn run_address(args: &[String]) -> Result<()> {
     outln!("wrote synthetic address fixtures to {}", out.display());
     Ok(())
 }
+
+const TOOL_OMP: &str = r#"{"type":"session","version":3,"id":"tool-session-omp","timestamp":"2026-03-04T05:06:07.000Z","cwd":"C:\\SYNTHETIC\\tool","title":"synthetic"}
+{"type":"message","id":"tool-e1","parentId":null,"timestamp":"2026-03-04T05:06:08.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"shared-call-id","name":"Shell.Run","args":{"command":"SYNTHETIC_CMD_ALPHA","path":"C:\\SYNTHETIC\\alpha.txt","secret":"CANARY_SECRET_VALUE"}},{"type":"toolCall","id":"tool-call-beta","name":"Files.Read","arguments":{"path":"C:\\SYNTHETIC\\beta.txt"}}]}}
+{"type":"message","id":"tool-e2","parentId":"tool-e1","timestamp":"2026-03-04T05:06:09.000Z","message":{"role":"toolResult","toolCallId":"shared-call-id","toolName":"Shell.Run","isError":true,"content":[{"type":"text","text":"SYNTHETIC ERROR ALPHA"},{"type":"text","text":"SYNTHETIC ERROR BETA"}]}}
+{"type":"message","id":"tool-e3","parentId":"tool-e2","timestamp":"2026-03-04T05:06:10.000Z","message":{"role":"toolResult","toolCallId":"shared-call-id","content":[{"type":"text","text":"SYNTHETIC_TOOL_OUTPUT_CANARY"}]}}
+{"type":"message","id":"tool-e4","parentId":"tool-e3","timestamp":"2026-03-04T05:06:11.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"tool-call-bad","name":123,"args":{"path":42}}]}}
+{"type":"message","id":"tool-e5","parentId":"tool-e4","timestamp":"2026-03-04T05:06:12.000Z","message":{"role":"user","content":[{"type":"text","text":"SYNTHETIC PROSE TOKEN"}]}}
+"#;
+
+const TOOL_OMP_OTHER: &str = r#"{"type":"session","version":3,"id":"tool-session-omp-other","timestamp":"2026-03-04T06:06:07.000Z","cwd":"C:\\SYNTHETIC\\tool-other","title":"synthetic"}
+{"type":"message","id":"tool-e1","parentId":null,"timestamp":"2026-03-04T06:06:08.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"shared-call-id","name":"Other.Tool","args":{"command":"SYNTHETIC_CMD_OTHER","path":"C:\\SYNTHETIC\\other.txt","secret":"CANARY_SECRET_VALUE"}}]}}
+"#;
+
+const TOOL_CODEX: &str = r#"{"timestamp":"2026-03-04T05:06:07.000Z","ordinal":0,"type":"session_meta","payload":{"id":"tool-session-codex","cwd":"C:\\SYNTHETIC\\tool"}}
+{"timestamp":"2026-03-04T05:06:08.000Z","ordinal":1,"type":"event_msg","payload":{"type":"user_message","message":"SYNTHETIC PROSE TOKEN"}}
+{"timestamp":"2026-03-04T05:06:09.000Z","ordinal":2,"type":"response_item","payload":{"type":"function_call","call_id":"shared-codex-id","name":"Shell.Run","arguments":"{\"command\":\"SYNTHETIC_CODEX_CMD\",\"path\":\"C:\\\\SYNTHETIC\\\\codex.txt\"}"}}
+{"timestamp":"2026-03-04T05:06:10.000Z","ordinal":3,"type":"response_item","payload":{"type":"function_call_output","call_id":"shared-codex-id","output":"SYNTHETIC CODEX OUTPUT"}}
+{"timestamp":"2026-03-04T05:06:11.000Z","ordinal":4,"type":"response_item","payload":{"type":"custom_tool_call","call_id":"custom-id","name":"Files.Read","parameters":{"path":"/SYNTHETIC/custom.txt"}}}
+{"timestamp":"2026-03-04T05:06:12.000Z","ordinal":5,"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"custom-id","output":"SYNTHETIC CUSTOM OUTPUT"}}
+{"timestamp":"2026-03-04T05:06:13.000Z","ordinal":6,"type":"response_item","payload":{"type":"function_call","name":"Malformed.Tool","arguments":42}}
+{"timestamp":"2026-03-04T05:06:14.000Z","ordinal":7,"type":"response_item","payload":{"type":"function_call_output","output":42}}
+"#;
+
+const TOOL_CODEX_OTHER: &str = r#"{"timestamp":"2026-03-04T06:06:07.000Z","ordinal":0,"type":"session_meta","payload":{"id":"tool-session-codex-other","cwd":"C:\\SYNTHETIC\\tool-other"}}
+{"timestamp":"2026-03-04T06:06:08.000Z","ordinal":1,"type":"response_item","payload":{"type":"function_call","call_id":"shared-codex-id","name":"Other.Tool","arguments":"{\"command\":\"SYNTHETIC_CODEX_OTHER\",\"path\":\"/SYNTHETIC/other.txt\"}"}}
+"#;
+
+/// Synthetic multi-call/result fixture with canaries in non-allowlisted fields.
+pub fn run_tool(args: &[String]) -> Result<()> {
+    let out = PathBuf::from(opt(args, "--out").ok_or_else(|| err("fixture-tool needs --out DIR"))?);
+    let omp = out.join("omp");
+    let codex = out.join("codex");
+    std::fs::create_dir_all(&omp).map_err(|e| err(format!("create {}: {e}", omp.display())))?;
+    std::fs::create_dir_all(&codex).map_err(|e| err(format!("create {}: {e}", codex.display())))?;
+    std::fs::write(omp.join("tool-omp.jsonl"), TOOL_OMP)
+        .map_err(|e| err(format!("write fixture: {e}")))?;
+    std::fs::write(omp.join("tool-omp-other.jsonl"), TOOL_OMP_OTHER)
+        .map_err(|e| err(format!("write fixture: {e}")))?;
+    let codex_text = format!(
+        "{TOOL_CODEX}{{\"timestamp\":\"2026-03-04T05:06:15.000Z\",\"ordinal\":8,\"type\":\"response_item\",\"payload\":{{\"type\":\"function_call_output\",\"output\":\"{}\"}}}}\n",
+        "L".repeat(9000)
+    );
+    std::fs::write(codex.join("tool-codex.jsonl"), &codex_text)
+        .map_err(|e| err(format!("write fixture: {e}")))?;
+    std::fs::write(codex.join("tool-codex-other.jsonl"), TOOL_CODEX_OTHER)
+        .map_err(|e| err(format!("write fixture: {e}")))?;
+    let compressed = zstd::stream::encode_all(codex_text.as_bytes(), 3)
+        .map_err(|e| err(format!("zstd fixture: {e}")))?;
+    std::fs::write(codex.join("tool-codex.jsonl.zst"), compressed)
+        .map_err(|e| err(format!("write fixture: {e}")))?;
+    outln!("wrote synthetic tool fixtures to {}", out.display());
+    Ok(())
+}

@@ -81,6 +81,7 @@ fn main() {
         "bench-show" => bench::run_show(rest),
         "fixture" => fixture::run(rest),
         "fixture-address" => fixture::run_address(rest),
+        "fixture-tool" => fixture::run_tool(rest),
         "fixture-roots" => fixture_roots::run(rest),
         "search" => search::run(rest),
         "open" => open::run(rest),
@@ -117,7 +118,8 @@ fn usage() {
     outln!(
         "ase (address index / derived search)\n\n\
          ase index   [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
-                     [--index FILE] [--fail-before-publish] [--json]\n\
+                    [--index FILE] [--tool-layer off|metadata|contents] [--fail-before-publish] [--json]\n\
+                    (tool layer is off by default; contents requires explicit roots)\n\
                      (--omp-root repeats; any source flag reads only named roots;\n\
                      a published generation pins its address for every reader)\n\
          ase show    <span:F:L:LEN|session:ID> [--role ROLE] [--ordinal A:B] [--explain]\n\
@@ -131,12 +133,13 @@ fn usage() {
                      (--text is metadata-only and excludes --json, --open-args and --explain)\n\
          ase open    --event N --selector S --generation G [--index FILE] [--text]\n\
                      [--session-args] [--content] [--json]\n\
-                     (--text is metadata-only and excludes --json, --content and --session-args)\n\
+                    (--content prints tool fields only after verification on a tool-v1 selector)\n\
          (--generation G pins the active publication for show/resolve/work session; a stale locator exits 4)\n\
          ase shingle (--hash HASH | --event N) [--json]\n\
          ase bench-search [--n N] [--seed N] [--top-k N] [--source all|jsonl|zstd] [--probe TERM] [--json]\n\
          ase fixture --out DIR\n\
          ase fixture-address --out DIR\n\
+         ase fixture-tool --out DIR\n\
          ase fixture-roots --out DIR\n\
          ase audit  naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
          ase audit  delegation [--index FILE] [--explain] [--json]\n\

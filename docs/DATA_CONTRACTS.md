@@ -47,6 +47,18 @@ Trang này định nghĩa **đơn vị tham chiếu và điều kiện để tin
 
 **Đã có.** `ase audit delegation` và `ase resolve session:<ID>` dùng chung rule `parent-session-delegation` / `delegation-v2`: ID phải trùng tuyệt đối trong cùng namespace provider; giá trị dạng đường dẫn chỉ nối khi một đường dẫn file đã index trùng sau chuẩn hóa lexical (Windows drive/UNC gộp separator và case, POSIX phân biệt case, gộp `.`/`..` không vượt gốc), không so basename/UUID rời, không canonicalize qua filesystem hay cwd. Dạng relative, drive-relative, verbatim/device và `//` mơ hồ ở `unlinked_unsupported`, không thử lại như ID. Nhiều đích giữ đủ candidate và `unlinked_ambiguous`; self giữ `unlinked_self`; `child_session` ngược chỉ có từ cạnh `linked`; locator đích chỉ phát sau khi cả hai header span mở lại khớp digest. `audit delegation` đọc publication đã ghim chỉ để gắn nhãn project (`cross_project` khi cả hai phía phân loại được, ngược lại `null`). Không thêm task key, `assigned_to`, dispatch join hay motif membership.
 
+
+<a id="tool-postings"></a>
+## 2b. Trường công cụ là một lớp opt-in, không phải prose hay CallSig
+
+**Đã có.** `call_blocks` chỉ là chữ ký gọi (tên chuẩn hoá + dạng đối số), dùng cho shingle k=3..5; `fts_rows` chỉ có prose. `toolResult`, `function_call_output` và `custom_tool_call_output` là event riêng: mặc định không nằm trong FTS và không đồng nghĩa với một call. Bảng field được công bố tại `ase-ingest/src/tool_projection.rs` và trong JSON của `ase index`: OMP gồm `message.content[i].name`, `args|arguments.command/path` và `message.toolName`, `message.isError`, `message.content[i].text`; Codex gồm `payload.name`, `arguments|parameters.command/path` của `function_call`/`custom_tool_call` và `payload.output` của hai loại output. Giá trị lạ (ví dụ `secret`), ID call/result, env/secrets, payload web/custom chưa biết và text suy từ ID không được chấp nhận. Field thiếu, sai kiểu, dạng không hỗ trợ hoặc output quá dài được đếm theo lý do; không dump raw JSON. OMP ưu tiên `args` trước `arguments`; không áp quy ước OMP cho `payload.arguments` của Codex.
+
+**Đã có.** Chế độ `off` (mặc định) không tạo artifact tool. `metadata` chỉ lưu tên tool đã chuẩn hoá và status có kiểu từ `isError`; `contents` mới thêm command/path/text đã chọn. `contents` yêu cầu root tường minh và công bố rủi ro: nội dung nhạy cảm có thể nằm trong token/segment SQLite cục bộ và các generation cũ, kể cả sau khi build lại với lớp tắt. CLI không tự dọn, không hứa xoá an toàn và không thay thế quyền filesystem.
+
+**Đã có.** Locator vẫn là `index + generation + event + selector` (`tool-v1|provider|path|field`), không phải rowid hay ID trùng. Generation, pointer và manifest cùng ghi mode, phiên bản capability/policy/schema/selector, giới hạn từng field và fingerprint; artifact DB phải khớp trước khi reader dùng. Nhiều block trên cùng dòng có selector riêng; không giả định link event-level call/result trỏ đúng từng block, và không nối result sang call khi ID trùng khác phiên. `open` kiểm span/địa chỉ, checksum byte, kind/selector, kiểu field và digest trích lại từ raw; nếu một trong các bước hỏng thì `status=unverified` hoặc lỗi trước raw, và `--content` không trả giá trị. Notification/report mặc định, shingle/motif, bundle và upload không chứa query hay nội dung tool.
+
+**Đã có.** Một selector `tool-v1` trên publication không có lớp tool trả `layer_unavailable` với `reason = tool_layer_not_published`, exit `4`, trước khi đọc raw; đây cùng họ trạng thái với `ase search` khi thiếu postings, không phải tập kết quả rỗng. `ase open --help` nêu mapping này.
+
 <a id="task"></a>
 ## 3. Đồ thị công việc là tập khẳng định có thể bác bỏ
 

@@ -268,6 +268,46 @@ To read local text, reopen the same hit without `--text`, confirm the status, th
 add `--content` explicitly. Default JSON output and the `open_args.flags` splat
 above are unchanged.
 
+### Opt-in tool fields
+
+Tool results are separate events; they are not part of prose search or CallSig
+shingles, and no tool value is indexed by default. Publish a tool layer only
+from an explicit fixture root:
+
+```powershell
+& $ase fixture-tool --out (Join-Path $work 'tool-fixture')
+$toolIndex = Join-Path $work 'tool.ase.index'
+& $ase index --layer all --tool-layer metadata `
+    --omp-root (Join-Path $work 'tool-fixture\omp') `
+    --codex-root (Join-Path $work 'tool-fixture\codex') `
+    --index $toolIndex --json
+```
+
+`--tool-layer off` is the default and publishes no tool artifact. `metadata`
+stores only normalized tool names and typed success/error status; `contents`
+also indexes explicitly allowlisted `command`/`path` fields of supported calls
+and selected `toolResult`/`function_call_output`/`custom_tool_call_output` text.
+`contents` requires `--omp-root`/`--codex-root` and can leave sensitive values
+in local SQLite tokens, the generation artifact and older generations. The
+index report names the supported fields, per-field limits and skip/truncation
+counts; it never includes values, and unknown fields (for example a `secret`
+argument) are skipped rather than dumped.
+
+A tool row keeps the same locator as prose: `--index`, `--generation`,
+`--event` and a `tool-v1` `--selector`. `ase open ... --json` reports only
+verification metadata; `--content` prints one allowlisted field **after** the
+span checksum, selector/kind and re-derived digest all pass. Edited raw,
+deleted raw, a wrong selector and a pin from another generation are never
+reported as verified evidence. For a lower-data index, rebuild with
+`--tool-layer off` on the same explicit roots and remove sensitive generations
+deliberately; the CLI does not delete old artifacts and cannot replace
+filesystem permissions.
+
+A tool selector against an index published with `--tool-layer off` reports
+`layer_unavailable` with reason `tool_layer_not_published` and exit `4` before
+reading raw: reindex the same explicit roots with a tool layer instead of
+treating the missing layer as zero hits.
+
 ## Build from source
 
 Requirements:
@@ -301,8 +341,8 @@ runs, so rebuilding will not reproduce the published digest.
 
 | Area | Commands and purpose |
 |---|---|
-| Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. One generation is published atomically behind `<index>.pub.json`. |
-| Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text. |
+| Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. `--tool-layer off|metadata|contents` is off by default and publishes an optional versioned tool artifact with explicit roots. One generation is published atomically behind `<index>.pub.json`. |
+| Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
 | Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |

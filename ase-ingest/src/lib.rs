@@ -4,6 +4,7 @@ pub mod codex;
 pub mod omp;
 pub mod source;
 pub mod projection;
+pub mod tool_projection;
 pub mod util;
 
 pub use codex::CodexDecoder;
@@ -12,8 +13,13 @@ pub use source::{
     discover_all, discover_roots, path_identity, CodexSource, Discovery, DiscoveryRoots,
     OmpSource, RootReport,
 };
-pub use ase_core::{BlockProjection, ProjectionKind};
 pub use projection::extract_block;
+pub use ase_core::{BlockProjection, ProjectionKind};
+pub use tool_projection::{
+    extract_tool_field, field_digest, limits as tool_limits, parse_mode, supported_fields,
+    MODE_CONTENTS, MODE_METADATA, MODE_OFF,
+    ToolCandidate, ToolField,
+};
 use ase_core::{err, Encoding, Result};
 use std::fs;
 pub use codex::decode_codex;

@@ -10,7 +10,7 @@ use crate::cli_output::outln;
 
 const TOP_LEVEL: &[&str] = &[
     "index", "show", "resolve", "verify", "bench-show", "fixture", "fixture-address",
-    "fixture-roots",
+    "fixture-roots", "fixture-tool",
     "search", "open", "shingle", "bench-search", "audit", "fixture-naming",
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
     "fixture-delta", "motif", "export", "import", "join", "adapter", "work",
@@ -37,7 +37,7 @@ const CHILDREN: &[(&[&str], &[&str])] = &[
 /// Flags whose next token is a value. A help-shaped token in that position is
 /// not a help request; it must reach the command's own validation.
 const VALUE_FLAGS: &[&str] = &[
-    "--layer", "--omp-root", "--codex-root", "--index", "--sample", "--n",
+    "--layer", "--tool-layer", "--omp-root", "--codex-root", "--index", "--sample", "--n",
     "--seed", "--top-k", "--event", "--selector", "--generation", "--hash",
     "--source", "--probe", "--out", "--project", "--role", "--ordinal", "--tau",
     "--k-min", "--k-max", "--max-gap", "--band", "--max-substitutions",
@@ -157,6 +157,8 @@ const BENCH_SEARCH_USAGE: &str =
 const SHINGLE_USAGE: &str = "ase shingle (--hash HASH | --event N) [--json]";
 const FIXTURE_USAGE: &str = "ase fixture --out DIR";
 const FIXTURE_ADDRESS_USAGE: &str = "ase fixture-address --out DIR";
+const FIXTURE_TOOL_USAGE: &str = "ase fixture-tool --out DIR";
+
 const AUDIT_USAGE: &str = "ase audit naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
      ase audit delegation [--index FILE] [--explain] [--json]\n\
      ase audit markers [--index FILE] [--explain] [--json]";
@@ -277,6 +279,7 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["verify"] => outln!("{VERIFY_USAGE}"),
         ["bench-show"] => outln!("{BENCH_SHOW_USAGE}"),
         ["fixture"] => outln!("{FIXTURE_USAGE}"),
+        ["fixture-tool"] => outln!("{FIXTURE_TOOL_USAGE}"),
         ["fixture-address"] => outln!("{FIXTURE_ADDRESS_USAGE}"),
         ["shingle"] => outln!("{SHINGLE_USAGE}"),
         ["bench-search"] => outln!("{BENCH_SEARCH_USAGE}"),

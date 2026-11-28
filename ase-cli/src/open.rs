@@ -2,14 +2,15 @@
 //!
 //! A hit is accepted only when its generation, event, span and block digest
 //! all agree with the address snapshot and the current raw bytes.
-
 use crate::cli_option::{has, opt};
 use crate::cli_output::{emit, outln};
 use crate::index::{index_path, require_publication};
 use crate::session_nav::session_args;
 use crate::show::{freshness_json, span_label};
-use ase_postings::block_by_selector;
-use ase_core::{err, RawStore, Result};
+
+use ase_core::{err, EventKind, RawStore, Result};
+use ase_ingest::{MODE_CONTENTS, MODE_METADATA};
+use ase_postings::{block_by_selector, is_tool_selector, record_by_selector};
 use ase_ingest::util::fnv64;
 use serde_json::{json, Value};
 
@@ -31,7 +32,10 @@ fn open_usage_text() -> &'static str {
      [--session-args] [--content] [--json]\n\
      --text prints the evidence status, block key, span, encoding and coordinate\n\
      system, both hash checks and the freshness hint. It excludes --json, --content\n\
-     and --session-args. No prose, signature or journal path is printed."
+     and --session-args. A tool-v1 selector re-derives one allowlisted field from raw;\n\
+     --content prints that field only after verification. No prose, signature or journal\n\
+     path is printed by --text. A tool selector without a published tool layer reports\n\
+     layer_unavailable (reason tool_layer_not_published) with exit 4 before reading raw."
 }
 
 pub(crate) fn open_usage() {
@@ -143,6 +147,112 @@ pub fn run(args: &[String]) -> Result<()> {
             emit(&v, args);
         }
         std::process::exit(4);
+    }
+
+    if is_tool_selector(&selector) {
+        let mode = published
+            .tool
+            .as_ref()
+            .map(|t| t.mode.as_str())
+            .unwrap_or("off");
+        if mode == "off" {
+            let v = json!({
+                "status": "layer_unavailable",
+                "reason": "tool_layer_not_published",
+                "generation": published.generation,
+                "note": "reindex with --tool-layer metadata or contents on explicit roots; no raw was read"
+            });
+            if text {
+                outln!("open: layer_unavailable (tool_layer_not_published); reindex with --tool-layer metadata or contents on explicit roots");
+            } else {
+                emit(&v, args);
+            }
+            std::process::exit(4);
+        }
+        let record = record_by_selector(&published, event, &selector)?
+            .ok_or_else(|| err("no tool field mapping for that event and selector in this generation"))?;
+        if record.field.mode() != MODE_METADATA && mode != MODE_CONTENTS {
+            return Err(err("tool field requires the contents mode of this generation"));
+        }
+        if event >= idx.event_count {
+            return Err(err("mapped event outside pinned address"));
+        }
+        let ev = idx.event(event)?;
+        let span = ev.span();
+        if span != record.span {
+            return Err(err("tool span differs from pinned address"));
+        }
+        if record.kind == "result" && ev.kind() != EventKind::ToolResult {
+            return Err(err("tool result mapping does not address a result event"));
+        }
+        if record.kind == "call"
+            && !matches!(ev.kind(), EventKind::ToolCall | EventKind::AssistantText)
+        {
+            return Err(err("tool call mapping does not address a call event"));
+        }
+        let raw = match store.span(span) {
+            Ok(raw) => raw,
+            Err(e) => return Err(if text { err(RAW_READ_TEXT_ERROR) } else { e }),
+        };
+        let span_ok = fnv64(&raw) == ev.hash();
+        let extracted = ase_ingest::extract_tool_field(record.provider, &raw, &selector, record.field);
+        let field_ok = extracted
+            .as_ref()
+            .map(|c| {
+                c.kind == record.kind
+                    && c.truncated == record.truncated
+                    && ase_ingest::field_digest(c) == record.digest
+            })
+            .unwrap_or(false);
+        let status = evidence_status(span_ok, field_ok);
+        let verified = status == "verified_against_index_snapshot";
+        let fresh = freshness_json(&idx, span.file);
+        let mut v = json!({
+            "command": "open",
+            "status": status,
+            "generation": published.generation,
+            "event": event,
+            "selector": selector,
+            "span": span_label(span),
+            "kind": record.kind,
+            "role": ev.role().label(),
+            "session_local": record.session_local,
+            "parent_idx": record.parent_idx,
+            "encoding": idx.file(span.file)?.encoding().label(),
+            "coordinate": idx.file(span.file)?.encoding().coordinate(),
+            "tool": {
+                "field": record.field.label(),
+                "mode": record.field.mode(),
+                "publication_mode": mode,
+                "truncated": record.truncated,
+                "raw_span_hash_match": span_ok,
+                "field_digest_match": field_ok
+            },
+            "evidence": {
+                "raw_span_hash_match": span_ok,
+                "block_digest_match": field_ok,
+                "source_freshness": fresh["status"],
+                "note": "verification re-derives the allowlisted field from current raw bytes; edited raw is never verified evidence"
+            }
+        });
+        if has(args, "--content") {
+            if verified {
+                let field = extracted.unwrap();
+                v["tool_content"] = json!({
+                    "field": field.field.label(),
+                    "value": field.value,
+                    "truncated": field.truncated
+                });
+            } else {
+                v["content_withheld"] = json!("tool field not verified against the pinned snapshot");
+            }
+        }
+        if text {
+            outln!("{}", render_text(&v));
+            return Ok(());
+        }
+        emit(&v, args);
+        return Ok(());
     }
     let record = block_by_selector(&published, event, &selector)?
         .ok_or_else(|| err("no block mapping for that event and selector in this generation"))?;
@@ -301,7 +411,8 @@ mod tests {
         assert!(help.contains("--text"));
         assert!(help.contains("excludes --json, --content"));
         assert!(help.contains("--session-args"));
-        assert!(help.contains("No prose, signature or journal path"));
+        assert!(help.contains("No prose, signature"));
+        assert!(help.contains("tool-v1 selector"));
     }
 
     #[test]

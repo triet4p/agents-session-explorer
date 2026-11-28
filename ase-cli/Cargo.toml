@@ -27,3 +27,6 @@ rayon = "1"
 serde = "1"
 serde_json = { version = "1", features = ["raw_value"] }
 zstd = "0.14"
+
+[dev-dependencies]
+rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }

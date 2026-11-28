@@ -12,7 +12,8 @@ use ase_index::{
     build_roots, decode_corpus_roots, sha256_hex, write_address, DecodedCorpus, DiscoveryRoots,
     FsRawStore, Index, RootReport,
 };
-use ase_postings::{publication, Publication, WriterInput};
+use ase_ingest::{parse_mode, supported_fields as tool_fields, tool_limits, MODE_CONTENTS, MODE_OFF};
+use ase_postings::{publication, tool_layer, Publication, ToolWriterInput, WriterInput};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -255,6 +256,17 @@ pub fn run(args: &[String]) -> Result<()> {
     if !matches!(layer.as_str(), "address" | "postings" | "all") {
         return Err(err("--layer must be address, postings or all"));
     }
+    let tool_mode = parse_mode(
+        &opt(args, "--tool-layer").unwrap_or_else(|| MODE_OFF.to_string()),
+    )?;
+    if tool_mode != MODE_OFF && layer == "address" {
+        return Err(err("--tool-layer metadata|contents needs --layer postings or all"));
+    }
+    if tool_mode == MODE_CONTENTS && !roots.explicit {
+        return Err(err(
+            "--tool-layer contents needs explicit source roots (--omp-root/--codex-root)",
+        ));
+    }
     if layer == "address" {
         let stats = build_roots(&roots, &out)?;
         publication::tombstone(&out, "address_layer_only")?;
@@ -345,7 +357,16 @@ pub fn run(args: &[String]) -> Result<()> {
         "files": files,
     });
     let core_digest = sha256_hex(core.to_string().as_bytes());
-    let generation = sha256_hex(format!("{core_digest}:{nonce}").as_bytes());
+    let tool_fingerprint = if tool_mode == MODE_OFF {
+        String::new()
+    } else {
+        tool_layer::policy_fingerprint(tool_mode, &core_digest)
+    };
+    let generation = if tool_mode == MODE_OFF {
+        sha256_hex(format!("{core_digest}:{nonce}").as_bytes())
+    } else {
+        sha256_hex(format!("{core_digest}:{tool_fingerprint}:{nonce}").as_bytes())
+    };
 
     let staged_db = parent.join(format!(".stage-{nonce}-postings.sqlite"));
     let writer_stats = ase_postings::write_postings(
@@ -360,32 +381,65 @@ pub fn run(args: &[String]) -> Result<()> {
     )?;
     let (postings_bytes, postings_sha) = publication::sha256_file(&staged_db)?;
     let staged_manifest = parent.join(format!(".stage-{nonce}-manifest.json"));
+
+    let (staged_tool, tool_counts, tool_bytes, tool_sha) = if tool_mode == MODE_OFF {
+        (None, None, 0u64, String::new())
+    } else {
+        let stage = parent.join(format!(".stage-{nonce}-tool.sqlite"));
+        let counts = tool_layer::write_tool_layer(
+            ToolWriterInput {
+                corpus: &corpus,
+                generation: &generation,
+                core_digest: &core_digest,
+                mode: tool_mode,
+            },
+            &stage,
+        )?;
+        let (bytes, sha) = publication::sha256_file(&stage)?;
+        (Some(stage), Some(counts), bytes, sha)
+    };
+    let mut manifest_counts: std::collections::BTreeMap<String, u64> = [
+        ("files", corpus.files.len() as u64),
+        ("events", corpus.total_events as u64),
+        ("sessions", corpus.stats.sessions as u64),
+        ("blocks", writer_stats.blocks),
+        ("prose_blocks", writer_stats.prose_blocks),
+        ("call_blocks", writer_stats.call_blocks),
+        ("fts_rows", writer_stats.fts_rows),
+        ("shingles", writer_stats.shingles),
+        ("shingle_abstentions", writer_stats.abstentions),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect();
+    if let Some(counts) = &tool_counts {
+        manifest_counts.extend(counts.flatten());
+    }
     let manifest = publication::Manifest {
         magic: publication::MANIFEST_MAGIC.to_string(),
         schema: publication::SCHEMA,
         generation: generation.clone(),
         core_digest: core_digest.clone(),
         versions: versions.clone(),
-        counts: [
-            ("files", corpus.files.len() as u64),
-            ("events", corpus.total_events as u64),
-            ("sessions", corpus.stats.sessions as u64),
-            ("blocks", writer_stats.blocks),
-            ("prose_blocks", writer_stats.prose_blocks),
-            ("call_blocks", writer_stats.call_blocks),
-            ("fts_rows", writer_stats.fts_rows),
-            ("shingles", writer_stats.shingles),
-            ("shingle_abstentions", writer_stats.abstentions),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect(),
+        counts: manifest_counts,
         files,
         address_bytes,
         address_sha256: address_sha.clone(),
         postings_bytes,
         postings_sha256: postings_sha.clone(),
         sources: corpus.roots.clone(),
+        tool: tool_counts.as_ref().map(|counts| {
+            tool_layer::publication(
+                tool_mode,
+                &core_digest,
+                counts,
+                publication::ArtifactRef {
+                    path: format!("generations/{generation}/tool.sqlite"),
+                    bytes: tool_bytes,
+                    sha256: tool_sha.clone(),
+                },
+            )
+        }),
     };
     let manifest_value = serde_json::to_value(&manifest).map_err(|e| err(format!("manifest: {e}")))?;
     fs::write(&staged_manifest, serde_json::to_vec_pretty(&manifest_value).unwrap())
@@ -396,6 +450,10 @@ pub fn run(args: &[String]) -> Result<()> {
     fs::create_dir_all(&gen_dir).map_err(|e| err(format!("create {}: {e}", gen_dir.display())))?;
     let final_postings = gen_dir.join("postings.sqlite");
     let final_manifest = gen_dir.join("manifest.json");
+    let final_tool = gen_dir.join("tool.sqlite");
+    if let Some(staged) = &staged_tool {
+        fs::copy(staged, &final_tool).map_err(|e| err(format!("stage tool: {e}")))?;
+    }
     fs::copy(&staged_db, &final_postings)
         .map_err(|e| err(format!("stage postings: {e}")))?;
     fs::copy(&staged_manifest, &final_manifest)
@@ -410,6 +468,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let address_target = final_address;
     let postings_rel = relative_path(parent, &final_postings)?;
     let manifest_rel = relative_path(parent, &final_manifest)?;
+    let tool_rel = relative_path(parent, &final_tool)?;
     let artifact = |path: String, bytes: u64, sha: String| publication::ArtifactRef {
         path,
         bytes,
@@ -424,7 +483,22 @@ pub fn run(args: &[String]) -> Result<()> {
         address: artifact(address_rel, address_bytes, address_sha),
         postings: artifact(postings_rel, postings_bytes, postings_sha),
         manifest: artifact(manifest_rel, manifest_bytes, manifest_sha.clone()),
-        full_footprint_bytes: address_bytes + postings_bytes + manifest_bytes,
+        tool: tool_counts.as_ref().map(|counts| {
+            tool_layer::publication(
+                tool_mode,
+                &core_digest,
+                counts,
+                artifact(
+                    tool_rel.clone(),
+                    tool_bytes,
+                    tool_sha.clone(),
+                ),
+            )
+        }),
+        full_footprint_bytes: address_bytes
+            + postings_bytes
+            + manifest_bytes
+            + if tool_mode == MODE_OFF { 0 } else { tool_bytes },
         versions,
         counts: manifest.counts.clone(),
     };
@@ -434,6 +508,9 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     if has(args, "--fail-before-publish") {
         let _ = fs::remove_file(&staged_db);
+        if let Some(staged) = &staged_tool {
+            let _ = fs::remove_file(staged);
+        }
         let _ = fs::remove_file(&staged_manifest);
         if layer == "all" {
             let _ = fs::remove_file(&staged_address);
@@ -443,6 +520,9 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     publication::write_pointer(&out, &pointer)?;
     let _ = fs::remove_file(&staged_db);
+    if let Some(staged) = &staged_tool {
+        let _ = fs::remove_file(staged);
+    }
     if layer == "all" {
         let _ = fs::remove_file(&staged_address);
     }
@@ -471,6 +551,22 @@ pub fn run(args: &[String]) -> Result<()> {
         "sources": corpus.roots.clone(),
         "duplicates_removed": duplicates_removed,
         "skipped_reparse": skipped_reparse,
+        "tool_layer": {
+            "mode": tool_mode,
+            "limits": tool_limits(),
+            "fields": tool_fields().iter().map(|f| json!({
+                "provider": f.provider,
+                "event": f.event,
+                "selector_shape": f.selector_shape,
+                "field": f.field,
+                "value_type": f.value_type,
+                "mode": f.mode,
+                "limit": f.limit
+            })).collect::<Vec<_>>(),
+            "fields_written": tool_counts.as_ref().map(|c| c.fields).unwrap_or(0),
+            "truncated": tool_counts.as_ref().map(|c| c.truncated).unwrap_or(0),
+            "skipped": tool_counts.as_ref().map(|c| c.skipped.clone()).unwrap_or_default()
+        },
         "publication": {
             "status": "ready",
             "generation": generation,
@@ -498,6 +594,16 @@ pub fn run(args: &[String]) -> Result<()> {
             "address={} postings={} manifest={} sidecar={} blocks={} shingles={}",
             address_bytes, postings_bytes, manifest_bytes, sidecar_bytes,
             writer_stats.blocks, writer_stats.shingles
+        );
+        outln!(
+            "tool layer: mode={} fields={} truncated={} skipped={}",
+            tool_mode,
+            tool_counts.as_ref().map(|c| c.fields).unwrap_or(0),
+            tool_counts.as_ref().map(|c| c.truncated).unwrap_or(0),
+            tool_counts
+                .as_ref()
+                .map(|c| c.skipped.values().sum::<u64>())
+                .unwrap_or(0)
         );
         print_sources(&corpus.roots, duplicates_removed, skipped_reparse);
     }
@@ -538,7 +644,11 @@ fn print_index_json(
 pub(crate) fn index_usage() {
     outln!(
         "ase index [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
-         [--index FILE] [--fail-before-publish] [--json]\n\
+         [--index FILE] [--tool-layer off|metadata|contents] [--fail-before-publish] [--json]\n\
+         --tool-layer defaults to off. metadata stores tool names and typed error status only;\n\
+         contents also indexes allowlisted command/path fields and selected result text.\n\
+         contents needs explicit source roots; sensitive values may remain in local SQLite\n\
+         tokens and older generations. --layer address cannot publish a tool layer.\n\
          --omp-root repeats; each DIR may be one project or a tree of projects.\n\
          Any source flag selects explicitly: the other provider is not filled from\n\
          its environment/home root. With no source flag the environment/home roots\n\

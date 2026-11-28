@@ -40,6 +40,7 @@ dependencies = [
  "ase-work",
  "rayon",
  "regex",
+ "rusqlite",
  "serde",
  "serde_json",
  "zstd",

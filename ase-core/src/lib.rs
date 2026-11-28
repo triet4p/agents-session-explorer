@@ -204,8 +204,12 @@ pub struct DecodeStats {
 pub const PROJECTION_VERSION: &str = "block-v1";
 pub const CALLSIG_VERSION: &str = "callsig-v1";
 pub const ALLOWLIST_VERSION: &str = "prose-allowlist-v1";
-pub const TOKENIZER_VERSION: &str = "unicode61-remove-diacritics-0";
 pub const SHINGLE_VERSION: &str = "shingle-k3k5-v1";
+pub const TOKENIZER_VERSION: &str = "unicode61-remove-diacritics-0";
+pub const TOOL_LAYER_VERSION: &str = "tool-v1";
+pub const TOOL_CAPABILITY_VERSION: &str = "tool-capability-v1";
+pub const TOOL_POLICY_VERSION: &str = "tool-policy-v1";
+pub const TOOL_SCHEMA_VERSION: &str = "tool-schema-v1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectionKind {
