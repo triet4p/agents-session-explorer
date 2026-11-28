@@ -12,17 +12,19 @@ use ase_adapter_omp_stock::{
     path_eq, reopen, scan, ClaimsFile, Options as AdapterOptions, StockView, ViewEvent, ViewFile,
 };
 use ase_core::{err, RawStore, Result, SpanRef};
+use ase_postings::Publication;
 use ase_index::{FsRawStore, Index};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-struct AdapterView {
+pub(crate) struct AdapterView {
     idx: Arc<Index>,
     store: FsRawStore,
     files: Vec<ViewFile>,
     generation: String,
     roots: Vec<String>,
+    allow_sidecars: bool,
 }
 
 fn adapter_abs_path(path: &str) -> String {
@@ -94,7 +96,7 @@ impl StockView for AdapterView {
     }
 
     fn sidecar_bytes(&self, path: &str) -> Result<Option<Vec<u8>>> {
-        if !path.to_ascii_lowercase().ends_with(".md") {
+        if !self.allow_sidecars || !path.to_ascii_lowercase().ends_with(".md") {
             return Ok(None);
         }
         let normalized = ase_adapter_omp_stock::normalize_path(path);
@@ -235,7 +237,45 @@ fn adapter_view(args: &[String], reopen_mode: bool) -> Result<AdapterView> {
         files,
         generation,
         roots,
+        allow_sidecars: true,
     })
+}
+
+/// Read-only view for evidence replay attached to a verified navigation.
+/// It exposes only OMP journals recorded in the pinned index and never reads
+/// sidecars, source trees or another generation.
+pub(crate) fn chain_view(
+    idx: Arc<Index>,
+    store: FsRawStore,
+    published: &Publication,
+) -> AdapterView {
+    let mut digests: std::collections::HashMap<u32, String> = std::collections::HashMap::new();
+    for file in &published.manifest.files {
+        digests.insert(file.id, file.digest.clone());
+    }
+    let mut files = Vec::new();
+    for id in 0..idx.file_count {
+        if let Ok(file) = idx.file(id) {
+            if file.provider().label() == "omp" {
+                files.push(ViewFile {
+                    id,
+                    path: adapter_abs_path(file.path()),
+                    provider: file.provider(),
+                    encoding: file.encoding(),
+                    size: file.size(),
+                    manifest_digest: digests.get(&id).cloned(),
+                });
+            }
+        }
+    }
+    AdapterView {
+        idx,
+        store,
+        files,
+        generation: published.generation.clone(),
+        roots: Vec::new(),
+        allow_sidecars: false,
+    }
 }
 
 pub fn run(args: &[String]) -> Result<()> {

@@ -369,6 +369,39 @@ session shortcut; an unverified block receives no `show` command at all. A
 verified event/selector verifies only that one block — neighbouring events in
 the window and the parent graph are not verified by that `open`.
 
+
+### Follow a verified hit to a parent and advisory claims
+
+`ase open --chain-args` adds a pinned `ase chain from-open` argv to a verified
+reopen. The chain re-checks the same event and selector before it reports the
+session's parent through the versioned delegation rule: status, reason, the
+declaration and target header evidence, and no route when the parent is
+absent, ambiguous, unsupported or its header no longer verifies. A route is
+emitted only for one linked target; its `flags` replay `ase chain session
+session:PARENT` with the same `--index` and `--generation`, and the parent's
+`resolve`/`show` flags keep that pin for the next open. A stale pin stops with
+`generation_mismatch` (exit `4`) before raw is read.
+
+```powershell
+$hit = (& $ase search 'CHAIN_CHILD_PROSE' --index $index --json --open-args | ConvertFrom-Json).hits[0]
+$opened = & $ase open @($hit.open_args.flags) --show-args --chain-args --json | ConvertFrom-Json
+& $ase chain @($opened.chain_args.flags) --claims $claims --json
+```
+
+`--claims FILE` is opt-in. The file must come from an explicit adapter scan on
+the same generation; the chain selects claims whose subject is the opened
+session or its verified parent, then replays their evidence through the pinned
+index. It never calls `--all`, scans a source tree, reads a sidecar, follows
+`path_clues` to a repo or plan, or mixes generations. Each claim keeps its
+adapter state (`candidate`, `conflict`, `multi_task`, `missing`, `stale` or
+`confirmed`), rule/version, `observed`/`derived` basis, subject, predicate and
+locator; the adapter emits a state rather than a numeric confidence, so no
+confidence is inferred. Sidecar-only evidence is shown as `unavailable` and the
+claim is not promoted. A confirmed rule is not an assigned task, a dispatch
+join or motif membership: `resolve task:`, work delta, motif and export are
+unchanged with or without claims. For Codex sessions, prose/tool navigation
+works and stock OMP task claims are `unsupported`, not `not_found`.
+
 ## Build from source
 
 Requirements:
@@ -404,8 +437,7 @@ runs, so rebuilding will not reproduce the published digest.
 |---|---|
 | Index | `ase index` builds the address layer and optional postings layer; `--omp-root` repeats over project roots or trees, any source flag reads only named roots, and every build reports the effective roots and file counts. `--tool-layer off|metadata|contents` is off by default and publishes an optional versioned tool artifact with explicit roots. One generation is published atomically behind `<index>.pub.json`. |
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
-| Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session. Locators keep the logical `--index FILE` and pin the generation; a republished path makes old flags stop with `generation_mismatch` (exit `4`) rather than read a newer snapshot. Ambiguous, path-derived and unverified ids are refused. |
-| Identity | `ase resolve`, `ase audit naming`, `ase audit delegation`, `ase audit markers` reconcile naming grammar, delegation and `task_id=` markers with inspectable evidence. |
+| Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session, and `ase open --chain-args` adds a pinned `ase chain from-open` route. `ase chain` re-verifies the hit, reports the parent with reopened header evidence and only emits a parent route for one linked, verified target; its opt-in `--claims FILE` replays same-generation advisory OMP stock claims without changing membership. Locators keep the logical `--index FILE` and pin the generation; a republished path stops with `generation_mismatch` (exit `4`). |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |

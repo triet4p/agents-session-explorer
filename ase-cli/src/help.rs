@@ -12,16 +12,17 @@ const TOP_LEVEL: &[&str] = &[
     "index", "show", "resolve", "verify", "bench-show", "fixture", "fixture-address",
     "fixture-roots", "fixture-tool", "fixture-ordinal",
     "search-tool",
-    "search", "open", "shingle", "bench-search", "audit", "fixture-naming",
+    "search", "open", "chain", "shingle", "bench-search", "audit", "fixture-naming",
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
     "fixture-delta", "motif", "export", "import", "join", "adapter", "work",
     "analytics", "judge", "llm", "fixture-analytics", "fixture-adapter",
-    "fixture-motif",
+    "fixture-motif", "fixture-chain",
 ];
 
 const CHILDREN: &[(&[&str], &[&str])] = &[
     (&["audit"], &["naming", "delegation", "markers"]),
     (&["adapter"], &["omp-stock"]),
+    (&["chain"], &["from-open", "session"]),
     (&["work"], &["project", "session", "reopen", "compare", "delta"]),
     (&["analytics"], &["project", "session", "reopen"]),
     (&["import"], &["verdicts"]),
@@ -45,7 +46,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--null-permutations", "--min-tasks", "--address", "--addresses",
     "--local-map", "--verdicts", "--bundle", "--store", "--catalog", "--limit",
     "--parents",
-    "--reopen", "--claim", "--start", "--end", "--leaf", "--before", "--after",
+    "--reopen", "--claim", "--claims", "--start", "--end", "--leaf", "--before", "--after",
     "--task", "--reference", "--report", "--scope", "--only-ordinal",
     "--workspace", "--slm-runner", "--slm-arg", "--slm-model-id",
     "--slm-model-sha256", "--slm-weights", "--slm-profile",
@@ -53,7 +54,6 @@ const VALUE_FLAGS: &[&str] = &[
     "--judge-profile", "--judge-api-timeout-ms", "--profile", "--provider",
     "--type", "--endpoint", "--model", "--effort", "--timeout-ms", "--label",
 ];
-
 fn children_of(path: &[&str]) -> Option<&'static [&'static str]> {
     CHILDREN
         .iter()
@@ -196,10 +196,23 @@ const ADAPTER_USAGE: &str = "ase adapter omp-stock (--session ID | --file N | --
      scan.parent_files is the parent count and one parent may emit many claims;\n\
      claims stay advisory; reopen reads saved advisory claims)";
 const WORK_PROJECT_USAGE: &str =
+
     "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
      [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
      (journals come from the index; recorded publication roots set the scope,\n\
      --omp-root only narrows it; --layout selects a layout when evidence is mixed)";
+
+const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generation G [--index FILE]\n\
+     [--claims FILE] [--claim ID] [--json]\n\
+     ase chain session <session:ID> [--index FILE] [--generation G]\n\
+     [--claims FILE] [--claim ID] [--json]\n\
+     (from-open re-verifies one pinned block before it offers any parent route;\n\
+     session checks indexed header evidence only and verifies no search hit)\n\
+     (a parent flag array needs one linked, header-verified target and a ready\n\
+     locator; --index and --generation stay pinned for the next open)\n\
+     (--claims FILE is explicit and must share the generation; no --all scan,\n\
+     sidecar, source tree, repo path or plan is read; claims stay advisory and\n\
+     never become an assignment, dispatch or motif/work-delta membership)";
 const WORK_SESSION_USAGE: &str =
     "ase work session (--session ID | --file N) [--leaf ENTRY_ID]\n\
      [--generation G] [--omp-root DIR] [--out PROJECTION.json] [--json]\n\
@@ -300,6 +313,7 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["import"] | ["import", "verdicts"] => outln!("{IMPORT_USAGE}"),
         ["join"] | ["join", "skill-gap"] => outln!("{JOIN_USAGE}"),
         ["adapter"] | ["adapter", "omp-stock"] => outln!("{ADAPTER_USAGE}"),
+        ["chain"] | ["chain", "from-open"] | ["chain", "session"] => outln!("{CHAIN_USAGE}"),
         ["work", "project"] => outln!("{WORK_PROJECT_USAGE}"),
         ["work", "session"] => outln!("{WORK_SESSION_USAGE}"),
         ["work", "reopen"] => outln!("{WORK_REOPEN_USAGE}"),
@@ -310,6 +324,9 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["analytics", "reopen"] => outln!("{ANALYTICS_REOPEN_USAGE}"),
         ["fixture-analytics"] => outln!("{FIXTURE_ANALYTICS_USAGE}"),
         ["fixture-adapter"] => outln!("{FIXTURE_ADAPTER_USAGE}"),
+        ["fixture-chain"] => outln!("ase fixture-chain --out DIR\n\
+     (two explicit OMP project roots plus one Codex journal; synthetic tool-only\n\
+     command/path/error tokens, prose, parent/child links and conflicting claims)"),
         ["fixture-motif"] => outln!("{FIXTURE_MOTIF_USAGE}"),
         ["judge", "run"] => outln!("{JUDGE_RUN_USAGE}"),
         ["judge", "verify"] => outln!("{JUDGE_VERIFY_USAGE}"),

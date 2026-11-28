@@ -24,22 +24,24 @@ fn conflicting_text_flag(args: &[String]) -> Option<&'static str> {
     if !has(args, "--text") {
         return None;
     }
-    ["--json", "--content", "--session-args", "--show-args"]
+    ["--json", "--content", "--session-args", "--show-args", "--chain-args"]
         .into_iter()
         .find(|flag| has(args, flag))
 }
 
 fn open_usage_text() -> &'static str {
     "ase open --event N --selector S --generation G [--index FILE] [--text]\n\
-     [--session-args] [--show-args] [--content] [--json]\n\
+     [--session-args] [--show-args] [--chain-args] [--content] [--json]\n\
      --text prints the evidence status, block key, span, encoding and coordinate\n\
      system, both hash checks and the freshness hint. It excludes --json, --content,\n\
-     --session-args and --show-args. A tool-v1 selector re-derives one allowlisted field from raw;\n\
+     --session-args and --show-args and --chain-args. A tool-v1 selector re-derives one allowlisted field from raw;\n\
      --content prints that field only after verification. No prose, signature or journal\n\
      path is printed by --text. A tool selector without a published tool layer reports\n\
      layer_unavailable (reason tool_layer_not_published) with exit 4 before reading raw.\n\
      --show-args offers a pinned show command only after verification; its ordinal window\n\
-     re-derives no neighbouring event and is not a parent-graph verification."
+     re-derives no neighbouring event and is not a parent-graph verification.\n\
+     --chain-args offers a pinned chain from-open command only after verification;\n\
+     a parent route still requires a unique, header-verified locator on the same snapshot."
 }
 
 pub(crate) fn open_usage() {
@@ -130,9 +132,67 @@ pub(crate) fn show_navigation(
 ) -> Result<Option<Value>> {
     if !has(args, "--show-args") {
         return Ok(None);
+
     }
     let index = index_path(args).to_string_lossy().into_owned();
     Ok(Some(show_args(idx, store, published, event, verified, &index)?))
+}
+
+/// Evidence-chain navigation is opt-in and built only from this verified
+/// reopen; the chain re-checks the event and selector before any parent route.
+fn chain_navigation(
+    idx: &Index,
+    store: &FsRawStore,
+    published: &Publication,
+    event: u32,
+    selector: &str,
+    verified: bool,
+    args: &[String],
+) -> Result<Option<Value>> {
+    if !has(args, "--chain-args") {
+        return Ok(None);
+    }
+    if !verified {
+        return Ok(Some(json!({
+            "status": "refused",
+            "reason": "evidence_unverified",
+            "note": "the block did not match the pinned span and digest; no chain command is emitted"
+        })));
+    }
+    let index = index_path(args).to_string_lossy().into_owned();
+    let locator = session_args(idx, store, published, event, true, &index)?;
+    if locator["status"].as_str() != Some("ready") {
+        return Ok(Some(json!({
+            "status": "refused",
+            "reason": locator["reason"].as_str().unwrap_or("session_locator_unavailable"),
+            "detail": locator["detail"].as_str().unwrap_or(""),
+            "session_args": locator
+        })));
+    }
+    let target = format!("session:{}", locator["id"].as_str().unwrap_or(""));
+    let flags = vec![
+        "from-open".to_string(),
+        "--event".to_string(),
+        event.to_string(),
+        "--selector".to_string(),
+        selector.to_string(),
+        "--index".to_string(),
+        index.clone(),
+        "--generation".to_string(),
+        published.generation.clone(),
+        "--json".to_string(),
+    ];
+    Ok(Some(json!({
+        "status": "ready",
+        "target": target,
+        "flags": flags,
+        "session_args": locator,
+        "pin": {
+            "index": index,
+            "generation": &published.generation
+        },
+        "note": "chain re-verifies this exact event and selector; a parent route still needs a unique, header-verified locator on this snapshot"
+    })))
 }
 
 pub fn run(args: &[String]) -> Result<()> {
@@ -229,6 +289,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let verified = status == "verified_against_index_snapshot";
         let fresh = freshness_json(&idx, span.file);
         let show_navigation = show_navigation(&idx, &store, &published, event, verified, args)?;
+        let chain_navigation = chain_navigation(&idx, &store, &published, event, &selector, verified, args)?;
         let mut v = json!({
             "command": "open",
             "status": status,
@@ -273,6 +334,9 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(nav) = show_navigation {
             v["show_args"] = nav;
         }
+        if let Some(nav) = chain_navigation {
+            v["chain_args"] = nav;
+        }
         if text {
             outln!("{}", render_text(&v));
             return Ok(());
@@ -311,6 +375,7 @@ pub fn run(args: &[String]) -> Result<()> {
     } else {
         None
     };
+    let chain_navigation = chain_navigation(&idx, &store, &published, event, &selector, verified, args)?;
     let show_navigation = show_navigation(&idx, &store, &published, event, verified, args)?;
     let mut v = json!({
         "command": "open",
@@ -343,6 +408,9 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     if let Some(nav) = show_navigation {
         v["show_args"] = nav;
+    }
+    if let Some(nav) = chain_navigation {
+        v["chain_args"] = nav;
     }
     if has(args, "--content") {
         let content = match extracted {
@@ -409,7 +477,7 @@ mod tests {
 
     #[test]
     fn test_text_conflicts_are_reported_before_index_access() {
-        for flag in ["--json", "--content", "--session-args", "--show-args"] {
+        for flag in ["--json", "--content", "--session-args", "--show-args", "--chain-args"] {
             assert_eq!(
                 conflicting_text_flag(&args(&["--event", "7", "--text", flag])),
                 Some(flag)
@@ -430,7 +498,7 @@ mod tests {
             None
         );
         assert_eq!(
-            conflicting_text_flag(&args(&["--json", "--content", "--session-args", "--show-args"])),
+            conflicting_text_flag(&args(&["--json", "--content", "--session-args", "--show-args", "--chain-args"])),
             None
         );
     }
@@ -443,6 +511,7 @@ mod tests {
         assert!(help.contains("excludes --json, --content"));
         assert!(help.contains("--session-args"));
         assert!(help.contains("--show-args"));
+        assert!(help.contains("--chain-args"));
         assert!(help.contains("neighbouring"));
     }
 

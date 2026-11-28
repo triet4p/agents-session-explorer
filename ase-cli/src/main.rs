@@ -11,6 +11,7 @@ use crate::cli_output::outln;
 
 mod adapter;
 mod adapter_fixture;
+mod chain;
 mod analytics;
 mod analytics_fixture;
 mod audit;
@@ -38,6 +39,7 @@ mod export_query;
 mod export_selection;
 mod fixture;
 mod fixture_dispatch;
+mod fixture_chain;
 mod fixture_ordinal;
 mod fixture_roots;
 mod help;
@@ -87,11 +89,13 @@ fn main() {
         "fixture-tool" => fixture::run_tool(rest),
         "fixture-ordinal" => fixture_ordinal::run(rest),
         "fixture-roots" => fixture_roots::run(rest),
+        "fixture-chain" => fixture_chain::run(rest),
         "search" => search::run(rest),
         "search-tool" => search_tool::run(rest),
         "open" => open::run(rest),
         "shingle" => shingle::run(rest),
         "bench-search" => bench::run_search(rest),
+        "chain" => chain::run(rest),
         "audit" => audit::run(rest),
         "fixture-naming" => audit_fixture::run_naming(rest),
         "fixture-delegation" => audit_fixture::run_delegation(rest),
@@ -140,10 +144,16 @@ fn usage() {
          ase search-tool <QUERY> [--index FILE] [--phrase] [--top-k N] [--text] [--explain] [--json]\
                      (tool-postings only; never scans raw, never runs a found command; metadata-only output)\
          ase open    --event N --selector S --generation G [--index FILE] [--text]\n\
-                     [--session-args] [--show-args] [--content] [--json]\n\
+                     [--session-args] [--show-args] [--chain-args] [--content] [--json]\n\
                     (--content prints tool fields only after verification on a tool-v1 selector)\n\
          (--generation G pins the active publication for show/resolve/work session; a stale locator exits 4)\n\
          ase shingle (--hash HASH | --event N) [--json]\n\
+         ase chain   from-open --event N --selector S --generation G [--index FILE]\n\
+                     [--claims FILE] [--claim ID] [--json]\n\
+         ase chain   session <session:ID> [--index FILE] [--generation G]\n\
+                     [--claims FILE] [--claim ID] [--json]\n\
+                    (verified open to one parent route plus opt-in, same-generation claim replay;\n\
+                     claims stay advisory and never become membership)\n\
          ase bench-search [--n N] [--seed N] [--top-k N] [--source all|jsonl|zstd] [--probe TERM] [--json]\n\
          ase fixture --out DIR\n\
          ase fixture-address --out DIR\n\

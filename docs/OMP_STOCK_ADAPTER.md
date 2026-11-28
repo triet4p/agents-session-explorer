@@ -82,6 +82,9 @@ Thứ tự bắt buộc, dùng lại primitive hiện có (generation → event 
 6. Chỉ sau bước 5 mới dùng giá trị claim. Sai bất kỳ bước nào → claim `stale`, giữ trong báo cáo, không tính là confirmed.
 7. Không dùng cache để "xác minh"; không tìm "dòng giống nhất"; không thay bằng occurrence khác cùng nội dung.
 
+
+Luồng đã mở (`ase chain ... --claims FILE`) dùng cùng thứ tự trên nhưng chỉ với tệp claim tường minh do một quét adapter tạo ra trên generation đang active. Nó chọn claim theo `subject.session_id` của phiên đã mở hoặc cha đã nối, không gọi `--all`, không quét sidecar/root/repo/plan và không nạp sidecar. Evidence sidecar-only vì thế hiện `unavailable`/`unverified` trong luồng này; muốn mở sidecar phải gọi riêng lệnh adapter `--reopen` có chủ ý. State của adapter (`candidate`, `conflict`, `multi_task`, `missing`, `stale`, `confirmed`) được giữ nguyên, kèm `basis`, rule/version, subject, predicate và locator. Adapter không phát confidence số, nên luồng tiêu thụ không suy confidence; `confirmed` của một rule không phải `assigned`, dispatch hay membership và không vào `resolve task`, work delta, motif hay export. Session Codex đi luồng prose/tool bình thường còn task claim OMP stock là `unsupported`, không phải `not_found`.
+
 Lỗi typed tối thiểu: `source_missing`, `span_out_of_bounds`, `checksum_mismatch`, `digest_mismatch`, `selector_version_unknown`, `block_digest_mismatch`, `generation_mismatch`, `layer_unavailable`. Mọi lỗi đều giữ đường dẫn/claim để điều tra, nhưng không làm claim thành confirmed.
 
 ## 6. Trạng thái: thiếu, xung đột, nhiều task, confirmed và candidate

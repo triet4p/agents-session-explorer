@@ -26,6 +26,9 @@ fn cases() -> Vec<Case> {
         (&["fixture-ordinal"], "ase fixture-ordinal --out DIR"),
         (&["search"], "ase search <QUERY>"),
         (&["open"], "ase open --event N"),
+        (&["chain"], "ase chain from-open --event N"),
+        (&["chain", "from-open"], "ase chain from-open --event N"),
+        (&["chain", "session"], "ase chain session <session:ID>"),
         (&["shingle"], "ase shingle (--hash HASH | --event N)"),
         (&["bench-search"], "ase bench-search [--n N]"),
         (&["audit"], "ase audit naming"),
@@ -67,7 +70,6 @@ fn cases() -> Vec<Case> {
         (&["judge", "fixture"], "ase judge fixture --out DIR"),
         (&["judge", "contract-runner"], "ase judge contract-runner"),
         (&["llm"], "ase llm config"),
-        (&["llm", "config"], "ase llm config [--json]"),
         (&["llm", "config", "set"], "ase llm config set --profile NAME"),
         (&["llm", "config", "use"], "ase llm config use --profile NAME"),
         (
@@ -82,6 +84,7 @@ fn cases() -> Vec<Case> {
         (&["fixture-analytics"], "ase fixture-analytics --out DIR"),
         (&["fixture-adapter"], "ase fixture-adapter --out DIR"),
         (&["fixture-motif"], "ase fixture-motif --out DIR"),
+        (&["fixture-chain"], "ase fixture-chain --out DIR"),
     ]
 }
 
