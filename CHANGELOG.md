@@ -6,6 +6,7 @@
 
 - Added opt-in `--filename-candidates` diagnostics to `ase audit delegation`, `ase resolve session:<ID>` and `ase chain` (session/from-open). They list exact OMP basename candidates from the selected index without changing parent links, locators, routes or task membership.
 - Added opt-in `ase analytics tree --session ID`: one pinned command returns a verified session root, effective scope, per-session rows, leaf/all totals, duration and shared clock union, coverage, exclusion reasons and reopenable evidence locators. Membership uses only reopened header evidence and delegation links; the existing analytics/work output and index format are unchanged.
+- Added opt-in `ase adapter omp-stock labels` with field/block provenance and pinned reopen for OMP task-call and task-result labels; exact basename matches remain candidate-only, collisions abstain, and legacy adapter output and index schema stay unchanged.
 
 ### Changed
 

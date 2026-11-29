@@ -10,6 +10,9 @@ use ase_core::err;
 use crate::cli_output::outln;
 
 mod adapter;
+mod adapter_labels;
+mod adapter_label_extract;
+mod adapter_label_schema;
 mod adapter_fixture;
 mod chain;
 mod chain_root;
@@ -200,8 +203,10 @@ fn usage() {
          ase adapter omp-stock (--session ID | --file N | --all) [--limit N]\n\
                      [--no-sidecars] [--out CLAIMS.json] [--explain] [--json]\n\
          ase adapter omp-stock --reopen CLAIMS.json [--claim ID] [--json]\n\
-                     (--limit N bounds parent files after path sort; scan.parent_files is\n\
-                     the parent count, not the claim count; claims stay advisory)\n\
+         ase adapter omp-stock labels (--session ID | --file N | --all)\n\
+                     --index FILE --generation G [--out LABELS.json] [--json]\n\
+         ase adapter omp-stock labels --reopen LABELS.json --index FILE --generation G [--json]\n\
+                     (published generation only; labels are observations, never task identity)\n\
          ase work project [--index FILE] [--omp-root DIR] [--start ISO --end ISO]\n\
                      [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
                     (journals come from the index; recorded publication roots set the scope,\n\

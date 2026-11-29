@@ -27,6 +27,13 @@ pub(crate) struct AdapterView {
     allow_sidecars: bool,
 }
 
+impl AdapterView {
+    pub(crate) fn session_file_id(&self, session_id: &str) -> Result<u32> {
+        let session = unique_session(&self.idx, session_id)?;
+        Ok(self.idx.session(session)?.file())
+    }
+}
+
 fn adapter_abs_path(path: &str) -> String {
     std::path::absolute(Path::new(path))
         .unwrap_or_else(|_| PathBuf::from(path))
@@ -246,6 +253,45 @@ fn adapter_view(args: &[String], reopen_mode: bool) -> Result<AdapterView> {
         allow_sidecars: true,
     })
 }
+/// Restricted composition root for the opt-in label observation view.
+///
+/// It reuses the pinned index/raw-store port but never expands a selected
+/// session into sidecar files or reads unindexed sidecars.
+pub(crate) fn label_view(args: &[String], reopen_mode: bool) -> Result<AdapterView> {
+    let mut view = adapter_view(args, true)?;
+    view.roots.clear();
+    view.allow_sidecars = false;
+    if reopen_mode {
+        return Ok(view);
+    }
+    let selectors = [has(args, "--session"), has(args, "--file"), has(args, "--all")]
+        .into_iter()
+        .filter(|selected| *selected)
+        .count();
+    if selectors != 1 {
+        return Err(err("labels needs exactly one of --session ID, --file N or --all"));
+    }
+    let selected_file = if has(args, "--session") {
+        let session = opt(args, "--session").ok_or_else(|| err("--session needs an ID"))?;
+        let session_id = unique_session(&view.idx, &session)?;
+        Some(view.idx.session(session_id)?.file())
+    } else if has(args, "--file") {
+        let file = opt(args, "--file").ok_or_else(|| err("--file needs a file id"))?;
+        Some(
+            file.parse::<u32>()
+                .map_err(|_| err("--file needs an integer file id"))?,
+        )
+    } else {
+        None
+    };
+    if let Some(file_id) = selected_file {
+        if !view.files.iter().any(|file| file.id == file_id) {
+            return Err(err("selected file is not an indexed OMP journal"));
+        }
+        view.files.retain(|file| file.id == file_id);
+    }
+    Ok(view)
+}
 
 /// Read-only view for evidence replay attached to a verified navigation.
 /// It exposes only OMP journals recorded in the pinned index and never reads
@@ -289,6 +335,9 @@ pub fn run(args: &[String]) -> Result<()> {
         return Err(err("adapter needs a provider: omp-stock"));
     }
     let rest = &args[1..];
+    if rest.first().map(String::as_str) == Some("labels") {
+        return crate::adapter_labels::run(&rest[1..]);
+    }
     if let Some(path) = opt(rest, "--reopen") {
         let bytes = fs::read(&path).map_err(|e| err(format!("read claims {}: {e}", path)))?;
         let claims: ClaimsFile = serde_json::from_slice(&bytes)

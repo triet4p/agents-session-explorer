@@ -22,6 +22,7 @@ const TOP_LEVEL: &[&str] = &[
 const CHILDREN: &[(&[&str], &[&str])] = &[
     (&["audit"], &["naming", "delegation", "markers"]),
     (&["adapter"], &["omp-stock"]),
+    (&["adapter", "omp-stock"], &["labels"]),
     (&["chain"], &["from-open", "session"]),
     (&["work"], &["project", "session", "reopen", "compare", "delta"]),
     (&["analytics"], &["project", "session", "tree", "reopen"]),
@@ -45,7 +46,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--k-min", "--k-max", "--max-gap", "--band", "--max-substitutions",
     "--null-permutations", "--min-tasks", "--address", "--addresses",
     "--local-map", "--verdicts", "--bundle", "--store", "--catalog", "--limit",
-    "--parents", "--session",
+    "--parents", "--session", "--file",
     "--reopen", "--claim", "--claims", "--start", "--end", "--leaf", "--before", "--after",
     "--task", "--reference", "--report", "--scope", "--only-ordinal",
     "--workspace", "--slm-runner", "--slm-arg", "--slm-model-id",
@@ -194,9 +195,15 @@ const JOIN_USAGE: &str = "ase join skill-gap --store FILE --catalog FILE --bundl
 const ADAPTER_USAGE: &str = "ase adapter omp-stock (--session ID | --file N | --all) [--limit N]\n\
      [--no-sidecars] [--out CLAIMS.json] [--explain] [--json]\n\
      ase adapter omp-stock --reopen CLAIMS.json [--claim ID] [--json]\n\
-     (--limit N bounds parent files selected after path sort, not files read or claims;\n\
-     scan.parent_files is the parent count and one parent may emit many claims;\n\
-     claims stay advisory; reopen reads saved advisory claims)";
+     ase adapter omp-stock labels (--session ID | --file N | --all) --index FILE --generation G\n\
+     [--out LABELS.json] [--json]\n\
+     ase adapter omp-stock labels --reopen LABELS.json --index FILE --generation G [--json]\n\
+     (claims remain advisory; the separate label view requires a published generation and\n\
+     reports field observations only, never a child link or task identity)";
+const ADAPTER_LABELS_USAGE: &str = "ase adapter omp-stock labels (--session ID | --file N | --all)\n\
+     --index FILE --generation G [--out LABELS.json] [--json]\n\
+     ase adapter omp-stock labels --reopen LABELS.json --index FILE --generation G [--json]\n\
+     (published generation only; filename matches remain candidates and never create links)";
 const WORK_PROJECT_USAGE: &str =
 
     "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
@@ -326,6 +333,7 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["export"] => outln!("{EXPORT_USAGE}"),
         ["import"] | ["import", "verdicts"] => outln!("{IMPORT_USAGE}"),
         ["join"] | ["join", "skill-gap"] => outln!("{JOIN_USAGE}"),
+        ["adapter", "omp-stock", "labels"] => outln!("{ADAPTER_LABELS_USAGE}"),
         ["adapter"] | ["adapter", "omp-stock"] => outln!("{ADAPTER_USAGE}"),
         ["chain"] | ["chain", "from-open"] | ["chain", "session"] => outln!("{CHAIN_USAGE}"),
         ["work", "project"] => outln!("{WORK_PROJECT_USAGE}"),

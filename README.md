@@ -437,6 +437,62 @@ join or motif membership: `resolve task:`, work delta, motif and export are
 unchanged with or without claims. For Codex sessions, prose/tool navigation
 works and stock OMP task claims are `unsupported`, not `not_found`.
 
+### Observe OMP labels without assigning identity
+
+`ase adapter omp-stock labels` is a separate, opt-in view of the literal `name`
+fields in supported OMP `task` calls, recognized names in task-result text
+blocks, and indexed filename stems. The command requires a published index
+generation and an explicit `--generation`; `--session ID` and `--file N` select
+one indexed OMP journal, while `--all` is limited to indexed OMP files in that
+generation. It does not scan roots, expand a selected session into sidecars, or
+read another provider.
+
+```powershell
+$labelWork = Join-Path $work 'labels'
+$labelFixture = Join-Path $labelWork 'fixture'
+$labelIndex = Join-Path $labelWork 'labels.ase.index'
+$labelsPath = Join-Path $labelWork 'labels.json'
+New-Item -ItemType Directory -Force -Path $labelWork | Out-Null
+& $ase fixture-adapter --out $labelFixture
+$published = & $ase index --layer all `
+    --omp-root (Join-Path $labelFixture 'omp') `
+    --index $labelIndex --json | ConvertFrom-Json
+$generation = [string]$published.publication.generation
+$labels = & $ase adapter omp-stock labels --all `
+    --index $labelIndex --generation $generation `
+    --out $labelsPath --json | ConvertFrom-Json
+& $ase adapter omp-stock labels --reopen $labelsPath `
+    --index $labelIndex --generation $generation --json
+```
+
+`occurrences[]` preserves each call-name and result-name occurrence separately,
+including its provider, generation, journal file ID, event, call ID where
+present, exact field/block selector, index checksum, raw-line SHA-256 and
+selector-derived label digest. Result selectors name the exact content block
+and decoded-text occurrence offset; those offsets are not raw-file byte
+offsets. `indexed_filename_stem` rows are derived metadata, not raw evidence.
+Repeated labels are never deduplicated. A filename match is only a candidate:
+all exact matches are listed by file ID, collisions are `ambiguous`, and every
+association has `linked=false`. No label, filename, `parentSession`, or adapter
+claim becomes a parent/child link, session ID, project/task/attempt identity,
+assignment, dispatch membership, motif membership or `work delta` input.
+Failed/error, unrelated and orphan results stay visible as label observations
+with a separate context reason; prose-only mentions are not task-call/result
+labels. No supported task-call/result field in scope yields `missing`; an
+unsupported source/capability yields `unsupported`, never a verified empty match.
+
+Reopen the artifact with the same index and generation. A wrong pin exits `4`
+with `generation_mismatch` before raw access. Reopen re-derives each selected
+field/block and checks the indexed span checksum plus raw-line and label
+digests; a changed, missing or mismatched source remains stale/unavailable and
+is never replaced by a nearby or same-name occurrence. `reopen.status =
+verified` applies to the saved raw label fields; filename-only rows remain
+metadata-only checks. The command requires a published generation; address-only
+index use remains supported by the existing legacy readers, not this new view.
+Legacy `adapter omp-stock`, `audit naming`, default JSON and the index schema
+remain unchanged. These fixture examples demonstrate reader behavior only, not
+what a live OMP producer or user corpus contains.
+
 ## Build from source
 
 Requirements:

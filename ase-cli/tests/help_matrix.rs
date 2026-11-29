@@ -58,6 +58,10 @@ fn cases() -> Vec<Case> {
         (&["join", "skill-gap"], "ase join skill-gap"),
         (&["adapter"], "ase adapter omp-stock"),
         (&["adapter", "omp-stock"], "ase adapter omp-stock"),
+        (
+            &["adapter", "omp-stock", "labels"],
+            "ase adapter omp-stock labels (--session ID | --file N | --all)",
+        ),
         (&["work"], "ase work project"),
         (&["work", "project"], "ase work project [--index FILE]"),
         (&["work", "session"], "ase work session (--session ID | --file N)"),

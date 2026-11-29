@@ -4,6 +4,12 @@
 
 Mục tiêu: trên journal OMP nguyên bản (không fork, không plugin bắt buộc), adapter trả **ba kết luận độc lập** — quan hệ cha–con, repo/workspace, và manh mối task — mỗi kết luận kèm bằng chứng mở lại được. Adapter chỉ tạo **claim**, không tạo membership cho `ase resolve task:` hay `ase motif`.
 
+## Trạng thái hiện hành: view nhãn riêng (Sprint 16 T10)
+
+`ase adapter omp-stock labels (--session ID | --file N | --all) --index FILE --generation G` là view quan sát riêng, triển khai ngoài đặc tả claim ba layer bên dưới. View chỉ đọc journal OMP `.jsonl` đã index, giữ từng field/block cùng selector và yêu cầu generation đã publish; `--reopen` ghim lại đúng generation và scope. Tên field/result và stem basename chỉ là observation/candidate: collision abstain, không tạo claim, parent-child link, task identity hay membership. Không quét root/sidecar hoặc đọc Codex; adapter claim legacy, JSON mặc định và schema index không đổi.
+
+Cách dùng và ma trận tương thích: [README](../README.md#observe-omp-labels-without-assigning-identity), [DATA_CONTRACTS](DATA_CONTRACTS.md).
+
 ## 1. Điểm xuất phát quan sát được
 
 - Đường native hiện có: `ase-motif` chỉ nhận membership từ một join `task_dispatch_v1` + `task_dispatch_child_v1` duy nhất, nhất quán, dưới rule `task-dispatch-provenance` / `dispatch-v1`; `ase-task` (`task-resolve-v2`) gán khóa project/task từ `file-name-grammar` / `naming-v1` hoặc từ chính join native đó, với marker chỉ củng cố. Mỗi span phải mở lại và khớp checksum đã index. `resolve task:` trả `assigned` / `ambiguous` / `unresolved`; motif dedupe support theo task key.
