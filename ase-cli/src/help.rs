@@ -16,7 +16,7 @@ const TOP_LEVEL: &[&str] = &[
     "fixture-delegation", "fixture-markers", "fixture-resolve", "fixture-dispatch",
     "fixture-delta", "motif", "export", "import", "join", "adapter", "work",
     "analytics", "judge", "llm", "fixture-analytics", "fixture-adapter",
-    "fixture-motif", "fixture-chain",
+    "fixture-motif", "fixture-chain", "fixture-tree",
 ];
 
 const CHILDREN: &[(&[&str], &[&str])] = &[
@@ -24,7 +24,7 @@ const CHILDREN: &[(&[&str], &[&str])] = &[
     (&["adapter"], &["omp-stock"]),
     (&["chain"], &["from-open", "session"]),
     (&["work"], &["project", "session", "reopen", "compare", "delta"]),
-    (&["analytics"], &["project", "session", "reopen"]),
+    (&["analytics"], &["project", "session", "tree", "reopen"]),
     (&["import"], &["verdicts"]),
     (&["join"], &["skill-gap"]),
     (
@@ -45,7 +45,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--k-min", "--k-max", "--max-gap", "--band", "--max-substitutions",
     "--null-permutations", "--min-tasks", "--address", "--addresses",
     "--local-map", "--verdicts", "--bundle", "--store", "--catalog", "--limit",
-    "--parents",
+    "--parents", "--session",
     "--reopen", "--claim", "--claims", "--start", "--end", "--leaf", "--before", "--after",
     "--task", "--reference", "--report", "--scope", "--only-ordinal",
     "--workspace", "--slm-runner", "--slm-arg", "--slm-model-id",
@@ -239,9 +239,17 @@ const ANALYTICS_SESSION_USAGE: &str =
     "ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
      [--omp-root DIR] [--out ROW.json] [--json]";
 const ANALYTICS_REOPEN_USAGE: &str = "ase analytics reopen ROWS.jsonl [--index FILE] [--json]";
+const ANALYTICS_TREE_USAGE: &str =
+    "ase analytics tree --session ID [--index FILE] [--generation G] [--omp-root DIR]...\n\
+     [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
+     (one pinned command composes verified root and parent headers with tree\n\
+     totals, coverage, exclusions and generation-pinned evidence locators)";
 const FIXTURE_ANALYTICS_USAGE: &str =
     "ase fixture-analytics --out DIR\n\
      (nominal stored cost, duration vs clock union, coverage; no repricing and no stats.db dependency)";
+const FIXTURE_TREE_USAGE: &str =
+    "ase fixture-tree --out DIR\n\
+     (synthetic pinned session tree with oracle costs, rejected edges and a canary root)";
 const FIXTURE_ADAPTER_USAGE: &str =
     "ase fixture-adapter --out DIR [--parents N]\n\
      (--parents adds N synthetic parent journals with matching children; default 1;\n\
@@ -328,11 +336,13 @@ pub(crate) fn print_usage(path: &[&str]) {
         ["analytics", "project"] => outln!("{ANALYTICS_PROJECT_USAGE}"),
         ["analytics", "session"] => outln!("{ANALYTICS_SESSION_USAGE}"),
         ["analytics", "reopen"] => outln!("{ANALYTICS_REOPEN_USAGE}"),
+        ["analytics", "tree"] => outln!("{ANALYTICS_TREE_USAGE}"),
         ["fixture-analytics"] => outln!("{FIXTURE_ANALYTICS_USAGE}"),
         ["fixture-adapter"] => outln!("{FIXTURE_ADAPTER_USAGE}"),
         ["fixture-chain"] => outln!("ase fixture-chain --out DIR\n\
      (two explicit OMP project roots plus one Codex journal; synthetic tool-only\n\
      command/path/error tokens, prose, parent/child links and conflicting claims)"),
+        ["fixture-tree"] => outln!("{FIXTURE_TREE_USAGE}"),
         ["fixture-motif"] => outln!("{FIXTURE_MOTIF_USAGE}"),
         ["judge", "run"] => outln!("{JUDGE_RUN_USAGE}"),
         ["judge", "verify"] => outln!("{JUDGE_VERIFY_USAGE}"),

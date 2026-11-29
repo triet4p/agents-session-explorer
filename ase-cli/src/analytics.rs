@@ -39,6 +39,10 @@ pub(crate) fn analytics_usage() {
          and no env/home source is read)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
+         ase analytics tree --session ID [--index FILE] [--generation G]\n\
+         [--omp-root DIR]... [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
+         (one pinned command composes verified root and parent headers with\n\
+         tree totals, coverage, exclusions and reopen locators)\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
          ase fixture-analytics --out DIR"
     );
@@ -47,7 +51,7 @@ pub(crate) fn analytics_usage() {
 pub fn run(args: &[String]) -> Result<()> {
     let Some(sub) = args.first().map(String::as_str) else {
         analytics_usage();
-        return Err(err("analytics needs project, session or reopen"));
+        return Err(err("analytics needs project, session, tree or reopen"));
     };
     let rest = &args[1..];
     if matches!(sub, "--help" | "-h") {
@@ -58,6 +62,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "project" => cmd_analytics_project(rest),
         "session" => cmd_analytics_session(rest),
         "reopen" => cmd_analytics_reopen(rest),
+        "tree" => crate::analytics_tree::run(rest),
         other => Err(err(format!("unknown analytics command: {other}"))),
     }
 }

@@ -15,6 +15,7 @@ mod chain;
 mod chain_root;
 mod analytics;
 mod analytics_fixture;
+mod analytics_tree;
 mod audit;
 mod audit_fixture;
 mod bench;
@@ -41,6 +42,7 @@ mod export_selection;
 mod fixture;
 mod fixture_dispatch;
 mod fixture_chain;
+mod fixture_tree;
 mod fixture_ordinal;
 mod fixture_roots;
 mod help;
@@ -123,6 +125,7 @@ fn main() {
         "fixture-analytics" => analytics_fixture::run(rest),
         "fixture-adapter" => adapter_fixture::run(rest),
         "fixture-motif" => motif_fixture::run(rest),
+        "fixture-tree" => fixture_tree::run(rest),
         other => Err(err(format!("unknown command: {other}"))),
     };
     if let Err(e) = result {
@@ -220,10 +223,13 @@ fn usage() {
                     --omp-root only narrows it; --layout selects a layout when evidence is mixed)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
                      [--omp-root DIR] [--out ROW.json] [--json]\n\
+         ase analytics tree --session ID [--index FILE] [--generation G]\n\
+                     [--omp-root DIR]... [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
          ase fixture-analytics --out DIR\n\
                      (nominal stored cost, duration vs clock union, coverage;\n\
                      no repricing and no stats.db dependency)\n\
+         ase fixture-tree --out DIR\n\
          ase fixture-adapter --out DIR [--parents N]\n\
                      (N synthetic parent journals, default 1; advisory claims only;\n\
                      resolver and motif membership unchanged)\n\

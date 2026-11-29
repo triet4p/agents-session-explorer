@@ -71,6 +71,7 @@ fn cases() -> Vec<Case> {
             "ase analytics session (--session ID | --file N)",
         ),
         (&["analytics", "reopen"], "ase analytics reopen ROWS.jsonl"),
+        (&["analytics", "tree"], "ase analytics tree --session ID"),
         (&["judge"], "ase judge run --root DIR"),
         (&["judge", "run"], "ase judge run --root DIR"),
         (&["judge", "verify"], "ase judge verify --root DIR"),
@@ -94,6 +95,7 @@ fn cases() -> Vec<Case> {
         (&["fixture-adapter"], "ase fixture-adapter --out DIR"),
         (&["fixture-motif"], "ase fixture-motif --out DIR"),
         (&["fixture-chain"], "ase fixture-chain --out DIR"),
+        (&["fixture-tree"], "ase fixture-tree --out DIR"),
     ]
 }
 

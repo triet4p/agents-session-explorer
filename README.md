@@ -474,6 +474,7 @@ runs, so rebuilding will not reproduce the release digest.
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session, and `ase open --chain-args` adds a pinned `ase chain from-open` route. `ase chain` re-verifies the hit, reports the parent with reopened header evidence and only emits a parent route for one linked, verified target; its opt-in `--claims FILE` replays same-generation advisory OMP stock claims without changing membership. Locators keep the logical `--index FILE` and pin the generation; a republished path stops with `generation_mismatch` (exit `4`). |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |
+| Session tree | `ase analytics tree --session ID [--index FILE] [--generation G]` is opt-in: one pinned command composes the verified root and parent-header seams with the `ase-work` tree totals, scope, coverage, exclusions and evidence locators. It never joins scripts, claims, basenames or task membership, and leaves `analytics session|project|reopen` and `work` output unchanged. |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
 | Optional model layer | `ase judge`, `ase llm` run offline evaluation against a local runner or an explicitly configured API profile. |
@@ -561,6 +562,49 @@ key is one support unit: three attempts on two keys give `support.exact = 2`,
 not 3. An assigned resolver token is not a promise of a motif sample, and a
 marker, path, suffix, prompt or adapter claim cannot create membership. The
 identity contract is in [DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md#task).
+
+## Session-tree analytics (opt-in)
+
+`ase analytics tree` takes one already-reopened session id from a hit or a
+`chain` report and the same `--index` / `--generation` pin, then returns the
+whole evidence-backed subtree in one JSON report. The root must be an OMP
+header that reopens with the exact indexed id and no `parentSession` field;
+each descendant edge must come from the `delegation-v2` parent relation with
+both headers reopened on that generation. A bare filename candidate, claim,
+directory, proximity or shared entry id never creates an edge. The report
+carries `root.verification`, effective `scope`, per-session `rows`, `totals`
+for `leaf` / `all` / outside-leaf, `duration_ms` and the shared
+`clock_union_ms`, coverage, `exclusions`, `rejected_edges`, `reopen` and
+generation-pinned `evidence_locators`. It does not contain transcript text,
+model credentials, raw source paths or task membership.
+
+`status: verified` means the root, edges, reconciliation and reopen all pass.
+`partial` still returns the evidence-backed totals but names the exclusions;
+`root_unverified` means the named session is not a proved root; `stale` (exit
+`3`) refuses totals when a pinned turn byte changed; a wrong `--generation`
+stops with `generation_mismatch` (exit `4`) before any raw is read. `--omp-root`
+only narrows the index scope, so a second indexed root with a differently
+priced child is excluded instead of silently joining the tree. These numbers
+are producer-stored nominal facts over the selected snapshot, not an invoice.
+
+```powershell
+$fixture = ".\.tmp\tree-fixture"
+ase fixture-tree --out $fixture
+$publish = ase index --layer all `
+  --omp-root "$fixture\roots\main" --omp-root "$fixture\roots\canary" `
+  --index "$fixture\tree.ase.index" --json | ConvertFrom-Json
+$gen = $publish.publication.generation
+
+# After reopening a synthetic hit, take the verified root session id and pin
+# from the publication; the pinned flags are the ones the workflow already used.
+ase analytics tree --session tree-root --index "$fixture\tree.ase.index" `
+  --generation $gen --omp-root "$fixture\roots\main" `
+  --out "$fixture\report.json" --json
+```
+
+The fixture oracle on the narrowed root is `leaf=16`, `all=23`, outside-leaf
+`7` and clock union `20`; widening to both roots adds the canary child. These
+are synthetic fixture values only.
 
 ## Advisory adapter claims
 
