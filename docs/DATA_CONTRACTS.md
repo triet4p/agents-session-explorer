@@ -60,9 +60,22 @@ Schema/version index và manifest không đổi. Pin đúng giữ generation đ�
 |---|---|---|
 | `branch_parent` | `parentId` → ID event hợp lệ trong namespace của nguồn/phiên; giữ mọi nhánh | Hai ứng viên cùng ID, vòng hay đích thiếu: ghi chẩn đoán, không chọn bằng thứ tự dòng. |
 | `call_result` | ID cùng provider và miền call mà schema bảo đảm; kiểm loại hai đầu, giữ mọi đầu mút có evidence | Không nối vì kề nhau, cùng tên tool hay trùng ID toàn corpus. Muốn mở rộng xuyên file phải chứng minh miền chia sẻ và đích duy nhất; không thì trả ứng viên/không phân giải. |
-| `delegated_from` | `parentSession` → phiên có ID trong đúng namespace provider, **hoặc** tệp có đường dẫn đầy đủ trùng sau chuẩn hóa lexical trong cùng snapshot; ghi riêng quan sát payload và path-derived | Cùng cha không có nghĩa cùng task. Không so basename hay mảnh UUID, không canonicalize qua filesystem/cwd, không nới filter. Header span là mốc tìm tệp, không chứng minh văn bản tên tệp nằm trong payload. |
+| `delegated_from` | `parentSession` → phiên có ID trong đúng namespace provider, **hoặc** tệp có đường dẫn đầy đủ trùng sau chuẩn hóa lexical trong cùng snapshot; ghi riêng quan sát payload và path-derived | Basename không đủ để nối hoặc tạo locator/route. Chỉ `--filename-candidates` opt-in mới liệt kê ứng viên từ file OMP đã index trong scope; không canonicalize qua filesystem/cwd, không mở rộng filter. Header span là mốc tìm tệp, không chứng minh văn bản tên tệp nằm trong payload. |
 
 **Đã có.** `ase audit delegation` và `ase resolve session:<ID>` dùng chung rule `parent-session-delegation` / `delegation-v2`: ID phải trùng tuyệt đối trong cùng namespace provider; giá trị dạng đường dẫn chỉ nối khi một đường dẫn file đã index trùng sau chuẩn hóa lexical (Windows drive/UNC gộp separator và case, POSIX phân biệt case, gộp `.`/`..` không vượt gốc), không so basename/UUID rời, không canonicalize qua filesystem hay cwd. Dạng relative, drive-relative, verbatim/device và `//` mơ hồ ở `unlinked_unsupported`, không thử lại như ID. Nhiều đích giữ đủ candidate và `unlinked_ambiguous`; self giữ `unlinked_self`; `child_session` ngược chỉ có từ cạnh `linked`; locator đích chỉ phát sau khi cả hai header span mở lại khớp digest. `audit delegation` đọc publication đã ghim chỉ để gắn nhãn project theo layout đã ghi nhận: root trực tiếp dùng chính đường dẫn root, root collection nối thư mục project, hai root cùng basename vẫn tách theo đường dẫn (`cross_project` khi cả hai phía phân loại được, ngược lại `null`). Không thêm task key, `assigned_to`, dispatch join hay motif membership.
+
+Chỉ khi opt-in bằng `--filename-candidates` trên `ase audit delegation`,
+`ase resolve session:<ID>` hoặc `ase chain session` / `ase chain from-open`, field riêng
+`filename_diagnostic` (rule `parent-session-filename-candidate` /
+`filename-candidate-v1`) mới so sánh chính xác token bare `omp.parentSession`
+với basename của các file OMP đã có trong address/index đang chọn. Kết quả giữ
+từng file và các session đã index: `candidate`, `ambiguous_candidate`,
+`insufficient_evidence` hoặc `no_candidate`; `evidence_scope` luôn là
+`indexed_only`. Đây chỉ là gợi ý từ metadata: không đổi `delegation-v2`
+`status`, `target`, `candidates` hay `basis`, không tạo link/cạnh ngược/locator/
+route/task key/assignment/dispatch/motif membership, không mở file, không mở
+rộng scope và không canonicalize basename. Không có flag thì output cũ giữ
+nguyên; exact ID và full-path lexical hiện hữu vẫn là quy tắc nối duy nhất.
 
 
 <a id="tool-postings"></a>

@@ -25,6 +25,12 @@ use ase_task::{
 
 pub fn run(args: &[String]) -> Result<()> {
     let target = positional(args).ok_or_else(|| err("resolve needs a target"))?;
+    let include_filename_diagnostics = has(args, "--filename-candidates");
+    if include_filename_diagnostics && !target.starts_with("session:") {
+        return Err(err(
+            "--filename-candidates is only supported for resolve session:ID",
+        ));
+    }
     check_generation_pin(args, "resolve")?;
     let (idx, store, published, publication_reason) = load_with_publication(args)?;
     let idx = &idx;
@@ -58,7 +64,8 @@ pub fn run(args: &[String]) -> Result<()> {
             published
                 .as_ref()
                 .map(|publication| publication.generation.as_str()),
-        );
+            include_filename_diagnostics,
+        )?;
         let parent_relations = delegation
             .iter()
             .filter(|relation| {
@@ -92,6 +99,9 @@ pub fn run(args: &[String]) -> Result<()> {
                 parent_relations,
                 child_relations
             ));
+        }
+        if explain && include_filename_diagnostics {
+            steps.push("Opt-in filename diagnostics compare exact basenames of indexed OMP files only; they are diagnostic-only and never create a link, locator or route.".to_string());
         }
         let events = idx.session_events(sidx)?;
         let mut branch_count = 0usize;
@@ -231,6 +241,37 @@ pub fn run(args: &[String]) -> Result<()> {
                 r["source_field"].as_str().unwrap_or(""),
                 r["evidence"].as_array().map(|a| a.len()).unwrap_or(0)
             );
+            if let Some(diagnostic) = r.get("filename_diagnostic") {
+                outln!(
+                    "    filename diagnostic: {} ({} indexed file candidate(s), {} session candidate(s); diagnostic only)",
+                    diagnostic["status"].as_str().unwrap_or(""),
+                    diagnostic["candidate_file_count"].as_u64().unwrap_or(0),
+                    diagnostic["candidate_session_count"].as_u64().unwrap_or(0)
+                );
+                if let Some(files) = diagnostic["candidates"].as_array() {
+                    for file in files {
+                        let sessions = file["sessions"]
+                            .as_array()
+                            .map(|sessions| sessions.as_slice())
+                            .unwrap_or(&[]);
+                        if sessions.is_empty() {
+                            outln!(
+                                "      basename candidate {} has no indexed session identity",
+                                file["basename"].as_str().unwrap_or("")
+                            );
+                        } else {
+                            for session in sessions {
+                                outln!(
+                                    "      basename candidate {} -> session {} (session_idx={})",
+                                    file["basename"].as_str().unwrap_or(""),
+                                    session["session_id"].as_str().unwrap_or(""),
+                                    session["session_idx"].as_u64().unwrap_or(0)
+                                );
+                            }
+                        }
+                    }
+                }
+            }
         }
         if !note.is_empty() {
             outln!("  note: {note}");

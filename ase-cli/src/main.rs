@@ -143,7 +143,7 @@ fn usage() {
          ase show    <span:F:OFF:LEN|session:ID|file:N> [--role ROLE] [--ordinal A:B]\n\
                      [--explain] [--content] [--generation G] [--limit N] [--json]\n\
                      (--ordinal A:B is an inclusive 0-based file-ordinal range)\n\
-         ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
+         ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--filename-candidates] [--explain] [--generation G] [--json]\n\
                      (task:TOKEN reconciles a bare token across resolver signals; assignment is not motif membership)\n\
          ase verify  [--all | --sample N] [--index FILE] [--json]\n\
          ase verify  <BUNDLE-DIR> [--local-map FILE] [--verdicts FILE] [--json]\n\
@@ -158,9 +158,9 @@ fn usage() {
          (--generation G pins the active publication for show/resolve/work session; a stale locator exits 4)\n\
          ase shingle (--hash HASH | --event N) [--json]\n\
          ase chain   from-open --event N --selector S --generation G [--index FILE]\n\
-                     [--claims FILE] [--claim ID] [--json]\n\
+                     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
          ase chain   session <session:ID> [--index FILE] [--generation G]\n\
-                     [--claims FILE] [--claim ID] [--json]\n\
+                     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
                     (verified open to one parent route plus opt-in, same-generation claim replay;\n\
                      claims stay advisory and never become membership)\n\
          ase bench-search [--n N] [--seed N] [--top-k N] [--source all|jsonl|zstd] [--probe TERM] [--json]\n\
@@ -170,7 +170,7 @@ fn usage() {
          ase fixture-ordinal --out DIR\n\
          ase fixture-roots --out DIR\n\
          ase audit  naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
-         ase audit  delegation [--index FILE] [--explain] [--json]\n\
+         ase audit  delegation [--index FILE] [--filename-candidates] [--explain] [--json]\n\
          ase audit  markers [--index FILE] [--explain] [--json]\n\
          ase fixture-naming --out DIR\n\
          ase fixture-delegation --out DIR\n\

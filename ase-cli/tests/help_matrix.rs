@@ -17,7 +17,7 @@ fn cases() -> Vec<Case> {
         (&[], "ase (address index / derived search)"),
         (&["index"], "ase index [--layer address|postings|all]"),
         (&["show"], "ase show <span:F:OFF:LEN|session:ID|file:N>"),
-        (&["resolve"], "ase resolve <session:ID|span:F:L:LEN|task:TOKEN>"),
+        (&["resolve"], "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--filename-candidates]"),
         (&["verify"], "ase verify [--all | --sample N]"),
         (&["bench-show"], "ase bench-show [--n N]"),
         (&["fixture"], "ase fixture --out DIR"),
@@ -26,14 +26,23 @@ fn cases() -> Vec<Case> {
         (&["fixture-ordinal"], "ase fixture-ordinal --out DIR"),
         (&["search"], "ase search <QUERY>"),
         (&["open"], "ase open --event N"),
-        (&["chain"], "ase chain from-open --event N"),
-        (&["chain", "from-open"], "ase chain from-open --event N"),
-        (&["chain", "session"], "ase chain session <session:ID>"),
+        (
+            &["chain"],
+            "ase chain from-open --event N --selector S --generation G [--index FILE]\n[--claims FILE] [--claim ID] [--filename-candidates]",
+        ),
+        (
+            &["chain", "from-open"],
+            "ase chain from-open --event N --selector S --generation G [--index FILE]\n[--claims FILE] [--claim ID] [--filename-candidates]",
+        ),
+        (
+            &["chain", "session"],
+            "ase chain session <session:ID> [--index FILE] [--generation G]\n[--claims FILE] [--claim ID] [--filename-candidates]",
+        ),
         (&["shingle"], "ase shingle (--hash HASH | --event N)"),
         (&["bench-search"], "ase bench-search [--n N]"),
         (&["audit"], "ase audit naming"),
         (&["audit", "naming"], "ase audit naming [--index FILE]"),
-        (&["audit", "delegation"], "ase audit delegation [--index FILE]"),
+        (&["audit", "delegation"], "ase audit delegation [--index FILE] [--filename-candidates]"),
         (&["audit", "markers"], "ase audit markers [--index FILE]"),
         (&["fixture-naming"], "ase fixture-naming --out DIR"),
         (&["fixture-delegation"], "ase fixture-delegation --out DIR"),
@@ -240,3 +249,4 @@ fn test_unknown_commands_and_help_shaped_values_keep_their_errors() {
     let _ = fs::remove_dir_all(&home);
     let _ = fs::remove_dir_all(&scratch);
 }
+

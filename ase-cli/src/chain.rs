@@ -7,7 +7,7 @@
 
 use crate::adapter::chain_view;
 use crate::chain_root::root_verification;
-use crate::cli_option::{opt, positional};
+use crate::cli_option::{has, opt, positional};
 use crate::cli_output::emit;
 use crate::delegation_view::{delegation_inputs, session_relations};
 use crate::index::{check_generation_pin, index_path, require_publication};
@@ -27,14 +27,17 @@ use serde_json::{json, Value};
 use std::fs;
 
 const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generation G [--index FILE]\n\
-     [--claims FILE] [--claim ID] [--json]\n\
-     ase chain session <session:ID> [--index FILE] [--generation G] [--claims FILE] [--claim ID] [--json]\n\
+     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
+     ase chain session <session:ID> [--index FILE] [--generation G]\n\
+     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
      (from-open re-verifies one pinned block but not session headers or the graph;\n\
      session reopens its header and reports root_verification separately from link status)\n\
      (verified_root needs an OMP header with the exact indexed id and no\n\
      parentSession field; null, empty or malformed values are not roots)\n\
      (a parent flag array is emitted only for one linked, header-verified target;\n\
      every emitted command keeps the logical --index and pins --generation)\n\
+     (--filename-candidates lists exact indexed OMP basename candidates only; it never\n\
+     links a parent or emits a locator from a basename)\n\
      (--claims FILE is explicit and must come from the same generation; no source\n\
      tree, sidecar, repo path or plan is scanned, and claims never become an\n\
      assignment, dispatch, motif cohort or work-delta membership)";
@@ -150,6 +153,7 @@ fn parent_view(
     published: &Publication,
     session_idx: u32,
     index_label: &str,
+    include_filename_diagnostics: bool,
 ) -> Result<Value> {
     let view = delegation_inputs(idx, Some(published))?;
     let relations = session_relations(
@@ -159,7 +163,8 @@ fn parent_view(
         session_idx,
         index_label,
         Some(published.generation.as_str()),
-    );
+        include_filename_diagnostics,
+    )?;
     let relation = relations
         .iter()
         .find(|r| {
@@ -197,6 +202,9 @@ fn parent_view(
         "ready": false
 
     });
+    if let Some(filename_diagnostic) = relation.get("filename_diagnostic") {
+        parent["filename_diagnostic"] = filename_diagnostic.clone();
+    }
     parent["root_verification"] = root_verification(idx, store, session_idx)?;
     if !linked {
         parent["route_reason"] = json!(
@@ -533,6 +541,7 @@ pub fn run(args: &[String]) -> Result<()> {
     check_generation_pin(rest, "chain")?;
     let (idx, store, published) = require_publication(rest)?;
     let index_label = index_path(rest).to_string_lossy().into_owned();
+    let include_filename_diagnostics = has(rest, "--filename-candidates");
     let mut verified_open = Value::Null;
     let session_idx;
 
@@ -599,7 +608,14 @@ pub fn run(args: &[String]) -> Result<()> {
     let file = idx.file(session.file())?;
     let provider = file.provider();
     let child_id = session.id().to_string();
-    let parent = parent_view(&idx, &store, &published, session_idx, &index_label)?;
+    let parent = parent_view(
+        &idx,
+        &store,
+        &published,
+        session_idx,
+        &index_label,
+        include_filename_diagnostics,
+    )?;
     let mut subjects = vec![child_id.clone()];
     if parent["ready"].as_bool().unwrap_or(false) {
         if let Some(id) = parent["locator"]["id"].as_str() {

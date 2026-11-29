@@ -147,8 +147,9 @@ const SHOW_USAGE: &str = "ase show <span:F:OFF:LEN|session:ID|file:N> [--role RO
      --limit caps results after selection; --generation G pins the active publication;\n\
      a stale locator exits 4)";
 const RESOLVE_USAGE: &str =
-    "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--explain] [--generation G] [--json]\n\
-     (--generation G pins the active publication; a stale locator exits 4)\n\
+    "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--filename-candidates] [--explain] [--generation G] [--json]\n\
+     (--filename-candidates is session-only and reports indexed OMP basename candidates without linking them;\n\
+     --generation G pins the active publication; a stale locator exits 4)\n\
      (session:ID resolves the declared parent by exact id inside one provider namespace or by\n\
      lexical full-path equality; ambiguous, self and unsupported path forms stay unlinked and\n\
      reverse child links exist only for linked declarations)\n\
@@ -163,12 +164,13 @@ const FIXTURE_ADDRESS_USAGE: &str = "ase fixture-address --out DIR";
 const FIXTURE_TOOL_USAGE: &str = "ase fixture-tool --out DIR";
 
 const AUDIT_USAGE: &str = "ase audit naming [--index FILE] [--project PROJECT] [--explain] [--json]\n\
-     ase audit delegation [--index FILE] [--explain] [--json]\n\
+     ase audit delegation [--index FILE] [--filename-candidates] [--explain] [--json]\n\
      ase audit markers [--index FILE] [--explain] [--json]";
 const AUDIT_NAMING_USAGE: &str = "ase audit naming [--index FILE] [--project PROJECT] [--explain] [--json]";
-const AUDIT_DELEGATION_USAGE: &str = "ase audit delegation [--index FILE] [--explain] [--json]\n\
+const AUDIT_DELEGATION_USAGE: &str = "ase audit delegation [--index FILE] [--filename-candidates] [--explain] [--json]\n\
      (exact id inside one provider namespace or lexical full-path equality; relative, drive-relative,\n\
-     verbatim and ambiguous // path forms stay unlinked_unsupported; metadata only, no raw read)";
+     verbatim and ambiguous // path forms stay unlinked_unsupported; metadata only, no raw read)\n\
+     (--filename-candidates adds indexed OMP basename candidates only; no link or locator is inferred)";
 const AUDIT_MARKERS_USAGE: &str = "ase audit markers [--index FILE] [--explain] [--json]";
 const MOTIF_USAGE: &str = "ase motif [PROJECT|TASK|TOKEN]... [--tau F] [--k-min N] [--k-max N]\n\
      [--max-gap N] [--band N] [--max-substitutions N]\n\
@@ -203,15 +205,17 @@ const WORK_PROJECT_USAGE: &str =
      --omp-root only narrows it; --layout selects a layout when evidence is mixed)";
 
 const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generation G [--index FILE]\n\
-     [--claims FILE] [--claim ID] [--json]\n\
+     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
      ase chain session <session:ID> [--index FILE] [--generation G]\n\
-     [--claims FILE] [--claim ID] [--json]\n\
+     [--claims FILE] [--claim ID] [--filename-candidates] [--json]\n\
      (from-open re-verifies one pinned block but not session headers or the graph;\n\
      session reopens its header and reports root_verification separately from link status)\n\
      (verified_root needs an OMP header with the exact indexed id and no\n\
      parentSession field; null, empty or malformed values are not roots)\n\
      (a parent flag array needs one linked, header-verified target and a ready\n\
      locator; --index and --generation stay pinned for the next open)\n\
+     (--filename-candidates lists exact indexed OMP basename candidates only; it never\n\
+     links a parent or emits a locator from a basename)\n\
      (--claims FILE is explicit and must share the generation; no --all scan,\n\
      sidecar, source tree, repo path or plan is read; claims stay advisory and\n\
      never become an assignment, dispatch or motif/work-delta membership)";

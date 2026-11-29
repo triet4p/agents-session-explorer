@@ -6,7 +6,7 @@
 
 use crate::cli_option::{has, opt};
 use crate::cli_output::emit;
-use crate::delegation_view::delegation_inputs;
+use crate::delegation_view::{delegation_inputs, FilenameCandidateIndex};
 use crate::index::{index_path, load_address, load_with_publication};
 use crate::show::span_label;
 use ase_core::{err, Result};
@@ -231,6 +231,12 @@ fn cmd_audit_delegation(args: &[String]) -> Result<()> {
     // recorded project roots that label cross-project links.
     let (idx, _store, published, publication_reason) = load_with_publication(args)?;
     let view = delegation_inputs(&idx, published.as_ref())?;
+    let include_filename_diagnostics = has(args, "--filename-candidates");
+    let filename_candidates = if include_filename_diagnostics {
+        Some(FilenameCandidateIndex::new(&idx, &view.inputs)?)
+    } else {
+        None
+    };
     let result = ase_delegation::audit(&view.inputs);
     let rule = &result.rule;
     let rule_value = json!({ "name": &rule.name, "version": &rule.version });
@@ -238,7 +244,7 @@ fn cmd_audit_delegation(args: &[String]) -> Result<()> {
         .edges
         .iter()
         .map(|e| {
-            json!({
+            let mut edge = json!({
                 "predicate": "delegated_from",
                 "from": delegation_session_value(&e.from),
                 "declaration": {
@@ -271,9 +277,35 @@ fn cmd_audit_delegation(args: &[String]) -> Result<()> {
                 "rule": rule_value.clone(),
                 "task_key": Value::Null,
                 "assigned_to": Value::Null
-            })
+            });
+            if let Some(filename_candidates) = filename_candidates.as_ref() {
+                edge["filename_diagnostic"] =
+                    filename_candidates.diagnostic(&view.inputs, e);
+            }
+            edge
         })
         .collect::<Vec<Value>>();
+    let explain = if has(args, "--explain") {
+        let mut steps = vec![
+            "Read session.id, session.parent_id, session.path_derived, the session header span and file path/provider from the address index; no raw bytes, prose, postings or model are touched.".to_string(),
+            "Payload-field and path-derived declarations are recorded separately: a header span locates the file but never proves that the declared id text is in a payload.".to_string(),
+            "A plain declared value is matched as a session id inside the declaring session's provider namespace only; ids are compared byte-for-byte and duplicate ids keep every candidate.".to_string(),
+            if include_filename_diagnostics {
+                "A declared value with a separator or drive prefix uses only lexical full-path matching; exact basename matches are reported only as separate diagnostics and never select a link target.".to_string()
+            } else {
+                "A declared value that carries a separator or a drive prefix is read as a file path and compared lexically with indexed file paths only: Windows drive and UNC forms fold separator and case, POSIX forms stay case-sensitive, and basenames are never used.".to_string()
+            },
+            "Relative, drive-relative, verbatim/device and ambiguous // path forms stay unlinked_unsupported; they are never retried as a session id and no filesystem lookup, symlink resolution or cwd is used.".to_string(),
+            "Zero matches -> unlinked_absent; more than one -> unlinked_ambiguous with every candidate retained; a self reference -> unlinked_self. File order, path proximity and the index's first-match parent_idx never choose a target.".to_string(),
+            "Every edge carries the rule name/version, both endpoint header locators and task_key/assigned_to set to null: a parent declaration alone is a delegation edge, not a task assignment.".to_string()
+        ];
+        if include_filename_diagnostics {
+            steps.push("The opt-in filename diagnostic lists exact indexed OMP basename candidates separately; it does not change link status or produce a locator, route or task assignment.".to_string());
+        }
+        steps
+    } else {
+        Vec::<String>::new()
+    };
 
     let v = json!({
         "command": "audit",
@@ -319,19 +351,7 @@ fn cmd_audit_delegation(args: &[String]) -> Result<()> {
         "sessions_without_parent": result.sessions_without_parent.iter().map(delegation_session_value).collect::<Vec<Value>>(),
         "task_assignment": "none",
         "task_key": Value::Null,
-        "explain": if has(args, "--explain") {
-            vec![
-                "Read session.id, session.parent_id, session.path_derived, the session header span and file path/provider from the address index; no raw bytes, prose, postings or model are touched.".to_string(),
-                "Payload-field and path-derived declarations are recorded separately: a header span locates the file but never proves that the declared id text is in a payload.".to_string(),
-                "A plain declared value is matched as a session id inside the declaring session's provider namespace only; ids are compared byte-for-byte and duplicate ids keep every candidate.".to_string(),
-                "A declared value that carries a separator or a drive prefix is read as a file path and compared lexically with indexed file paths only: Windows drive and UNC forms fold separator and case, POSIX forms stay case-sensitive, and basenames are never used.".to_string(),
-                "Relative, drive-relative, verbatim/device and ambiguous // path forms stay unlinked_unsupported; they are never retried as a session id and no filesystem lookup, symlink resolution or cwd is used.".to_string(),
-                "Zero matches -> unlinked_absent; more than one -> unlinked_ambiguous with every candidate retained; a self reference -> unlinked_self. File order, path proximity and the index's first-match parent_idx never choose a target.".to_string(),
-                "Every edge carries the rule name/version, both endpoint header locators and task_key/assigned_to set to null: a parent declaration alone is a delegation edge, not a task assignment.".to_string()
-            ]
-        } else {
-            Vec::<String>::new()
-        },
+        "explain": explain,
         "guarantees": [
             "Metadata-only: no raw span is opened, no prose is decoded and no model is called; evidence_scope stays indexed_only.",
             "Session-id targets must match exactly inside one provider namespace; duplicate ids keep every candidate and link nothing.",

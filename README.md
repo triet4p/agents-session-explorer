@@ -537,6 +537,24 @@ root path, while a collection root keeps its project directory under that root;
 same-basename roots stay separate. The `delegated_from` contract
 is in [DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md#task).
 
+With `--filename-candidates`, `audit delegation`, `resolve session:<ID>` and
+`chain session` or `chain from-open` can also include an opt-in
+`filename_diagnostic` for bare OMP `parentSession` values. It compares the exact
+token only with OMP filenames already present in the selected index and preserves
+every file/session candidate.
+`candidate`, `ambiguous_candidate`, `insufficient_evidence` and `no_candidate`
+describe metadata candidates only: they never change `delegation-v2` status or
+produce a target locator, parent route, reverse edge or task membership. The
+diagnostic reports indexed-only evidence, performs no filesystem lookup and
+does not appear in legacy output when the flag is omitted.
+
+```powershell
+ase audit delegation --index .\ase.index --filename-candidates --json
+ase resolve session:child-id --index .\ase.index --filename-candidates --json
+ase chain session session:child-id --index .\ase.index --filename-candidates --json
+```
+
+
 The example uses the synthetic fixtures (`ase fixture-resolve`,
 `ase fixture-motif`, `ase fixture-dispatch`), not a user's corpus. Each task
 key is one support unit: three attempts on two keys give `support.exact = 2`,

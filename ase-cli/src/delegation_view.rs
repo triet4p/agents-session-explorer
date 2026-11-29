@@ -8,7 +8,8 @@
 
 use ase_core::{RawStore, Result};
 use ase_delegation::{
-    Declaration, Edge, SessionInput, SessionRef, Status, TargetKey, RULE_NAME, RULE_VERSION,
+    Declaration, Edge, ObservationKind, SessionInput, SessionRef, Status, TargetKey, RULE_NAME,
+    RULE_VERSION,
 };
 use ase_index::{FsRawStore, Index};
 use ase_ingest::util::fnv64;
@@ -16,7 +17,7 @@ use ase_postings::Publication;
 use ase_work::layout::{self, JournalPath};
 use ase_work::util::relpath;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::show::span_label;
 
@@ -24,6 +25,146 @@ pub(crate) struct DelegationView {
     pub(crate) inputs: Vec<SessionInput>,
     pub(crate) project_scope: Value,
 }
+
+const FILENAME_CANDIDATE_RULE_NAME: &str = "parent-session-filename-candidate";
+const FILENAME_CANDIDATE_RULE_VERSION: &str = "filename-candidate-v1";
+
+struct FilenameCandidateFile {
+    project: Option<String>,
+    sessions: Vec<usize>,
+}
+
+/// Index exact OMP basenames from this address for opt-in diagnostics only.
+pub(crate) struct FilenameCandidateIndex {
+    by_basename: HashMap<String, Vec<FilenameCandidateFile>>,
+}
+
+impl FilenameCandidateIndex {
+    pub(crate) fn new(idx: &Index, inputs: &[SessionInput]) -> Result<Self> {
+        let mut sessions_by_file = vec![Vec::new(); idx.file_count as usize];
+        for (position, input) in inputs.iter().enumerate() {
+            if input.session.provider != "omp" {
+                continue;
+            }
+            if let Some(sessions) = sessions_by_file.get_mut(input.session.file_id as usize) {
+                sessions.push(position);
+            }
+        }
+
+        let mut by_basename =
+            HashMap::<String, Vec<FilenameCandidateFile>>::with_capacity(idx.file_count as usize);
+        for file_id in 0..idx.file_count {
+            let file = idx.file(file_id)?;
+            if file.provider().label() != "omp" {
+                continue;
+            }
+            let basename = file
+                .path()
+                .rsplit(|separator| separator == '/' || separator == '\\')
+                .next()
+                .unwrap_or("");
+            if basename.is_empty() {
+                continue;
+            }
+            let sessions = sessions_by_file
+                .get_mut(file_id as usize)
+                .map(std::mem::take)
+                .unwrap_or_default();
+            let project = sessions
+                .first()
+                .and_then(|position| inputs.get(*position))
+                .and_then(|input| input.session.project.clone());
+            by_basename
+                .entry(basename.to_string())
+                .or_default()
+                .push(FilenameCandidateFile { project, sessions });
+        }
+        Ok(Self { by_basename })
+    }
+
+    pub(crate) fn diagnostic(&self, inputs: &[SessionInput], edge: &Edge) -> Value {
+        let applicable = edge.from.provider == "omp"
+            && edge.declaration.kind == ObservationKind::PayloadField
+            && edge.declaration.field == "omp.parentSession"
+            && matches!(&edge.target_key, TargetKey::SessionId);
+        if !applicable {
+            return json!({
+                "rule": {
+                    "name": FILENAME_CANDIDATE_RULE_NAME,
+                    "version": FILENAME_CANDIDATE_RULE_VERSION
+                },
+                "status": "not_applicable",
+                "reason": "only bare OMP parentSession payload values are diagnosed",
+                "evidence_scope": "indexed_only",
+                "decision": "diagnostic_only",
+                "candidate_file_count": 0,
+                "candidate_session_count": 0,
+                "candidates": []
+            });
+        }
+
+        let files = self
+            .by_basename
+            .get(&edge.declaration.declared_id)
+            .map(|files| files.as_slice())
+            .unwrap_or(&[]);
+        let candidate_session_count = files.iter().map(|file| file.sessions.len()).sum::<usize>();
+        let status = if files.is_empty() {
+            "no_candidate"
+        } else if files.len() > 1 || candidate_session_count > 1 {
+            "ambiguous_candidate"
+        } else if candidate_session_count == 0 {
+            "insufficient_evidence"
+        } else {
+            "candidate"
+        };
+        let reason = match status {
+            "no_candidate" => "no indexed in-scope OMP file has this exact basename",
+            "ambiguous_candidate" => {
+                "multiple indexed file or session candidates match; none is selected"
+            }
+            "insufficient_evidence" => {
+                "an indexed file matches but has no indexed session identity"
+            }
+            _ => "one indexed file and session match; basename evidence never links a parent",
+        };
+        let candidates = files
+            .iter()
+            .map(|file| {
+                let sessions = file
+                    .sessions
+                    .iter()
+                    .filter_map(|position| inputs.get(*position))
+                    .map(|input| {
+                        json!({
+                            "session_id": &input.session.id,
+                            "session_idx": input.session.session_idx
+                        })
+                    })
+                    .collect::<Vec<Value>>();
+                json!({
+                    "basename": &edge.declaration.declared_id,
+                    "project": &file.project,
+                    "sessions": sessions
+                })
+            })
+            .collect::<Vec<Value>>();
+        json!({
+            "rule": {
+                "name": FILENAME_CANDIDATE_RULE_NAME,
+                "version": FILENAME_CANDIDATE_RULE_VERSION
+            },
+            "status": status,
+            "reason": reason,
+            "evidence_scope": "indexed_only",
+            "decision": "diagnostic_only",
+            "candidate_file_count": files.len(),
+            "candidate_session_count": candidate_session_count,
+            "candidates": candidates
+        })
+    }
+}
+
 
 /// Opaque project key per indexed file, plus why the labels are unavailable.
 fn project_labels(
@@ -262,6 +403,8 @@ fn parent_relation(
     edge: &Edge,
     index_label: &str,
     generation: Option<&str>,
+    inputs: &[SessionInput],
+    filename_candidates: Option<&FilenameCandidateIndex>,
 ) -> Value {
     let kind = match edge.status {
         Status::Linked => "parent_session",
@@ -303,7 +446,7 @@ fn parent_relation(
             value
         })
         .collect::<Vec<Value>>();
-    json!({
+    let mut relation = json!({
         "kind": kind,
         "target": target_id.or_else(|| Some(edge.declaration.declared_id.clone())),
         "target_session": target_session,
@@ -317,7 +460,11 @@ fn parent_relation(
         "reason": &edge.reason,
         "evidence": evidence,
         "rule": { "name": RULE_NAME, "version": RULE_VERSION }
-    })
+    });
+    if let Some(filename_candidates) = filename_candidates {
+        relation["filename_diagnostic"] = filename_candidates.diagnostic(inputs, edge);
+    }
+    relation
 }
 
 fn child_relation(
@@ -326,6 +473,8 @@ fn child_relation(
     edge: &Edge,
     index_label: &str,
     generation: Option<&str>,
+    inputs: &[SessionInput],
+    filename_candidates: Option<&FilenameCandidateIndex>,
 ) -> Value {
     let child_check = verified_header(idx, store, &edge.from);
     let child_verified = child_check.2;
@@ -347,7 +496,7 @@ fn child_relation(
     let mut child = session_value(&edge.from);
     child["span_verified"] = json!(child_verified);
     child["locator"] = Value::Null;
-    json!({
+    let mut relation = json!({
         "kind": "child_session",
         "target": edge.from.id.clone(),
         "target_session": child,
@@ -361,7 +510,11 @@ fn child_relation(
         "reason": "the child's declared parent resolves to this session by the delegation rule",
         "evidence": evidence,
         "rule": { "name": RULE_NAME, "version": RULE_VERSION }
-    })
+    });
+    if let Some(filename_candidates) = filename_candidates {
+        relation["filename_diagnostic"] = filename_candidates.diagnostic(inputs, edge);
+    }
+    relation
 }
 
 /// Forward and reverse relations for one resolved session. Reverse relations
@@ -374,15 +527,29 @@ pub(crate) fn session_relations(
     session_idx: u32,
     index_label: &str,
     generation: Option<&str>,
-) -> Vec<Value> {
+    include_filename_diagnostics: bool,
+) -> Result<Vec<Value>> {
     let audit = ase_delegation::audit(&view.inputs);
+    let filename_candidates = if include_filename_diagnostics {
+        Some(FilenameCandidateIndex::new(idx, &view.inputs)?)
+    } else {
+        None
+    };
     let mut out = Vec::new();
     if let Some(edge) = audit
         .edges
         .iter()
         .find(|edge| edge.from.session_idx == session_idx)
     {
-        out.push(parent_relation(idx, store, edge, index_label, generation));
+        out.push(parent_relation(
+            idx,
+            store,
+            edge,
+            index_label,
+            generation,
+            &view.inputs,
+            filename_candidates.as_ref(),
+        ));
     }
     for edge in &audit.edges {
         if edge.status != Status::Linked {
@@ -394,15 +561,27 @@ pub(crate) fn session_relations(
             .map(|target| target.session_idx == session_idx)
             .unwrap_or(false);
         if linked_here {
-            out.push(child_relation(idx, store, edge, index_label, generation));
+            out.push(child_relation(
+                idx,
+                store,
+                edge,
+                index_label,
+                generation,
+                &view.inputs,
+                filename_candidates.as_ref(),
+            ));
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
-    use ase_delegation::classify_target;
+    use super::{FilenameCandidateFile, FilenameCandidateIndex};
+    use ase_delegation::{
+        classify_target, Declaration, ObservationKind, SessionInput, SessionRef,
+    };
+    use std::collections::HashMap;
 
     #[test]
     fn declaration_forms_are_read_lexically() {
@@ -413,5 +592,68 @@ mod tests {
         assert_eq!(classify_target("/srv/project/parent.jsonl").form(), "file_path");
         assert_eq!(classify_target("..\\parent.jsonl").form(), "unsupported_path");
         assert_eq!(classify_target("C:parent.jsonl").form(), "unsupported_path");
+    }
+
+    #[test]
+    fn filename_diagnostic_keeps_multiple_sessions_from_one_file_ambiguous() {
+        let session = |session_idx, file_id, id: &str, path: &str| SessionRef {
+            session_idx,
+            id: id.to_string(),
+            file_id,
+            path: path.to_string(),
+            provider: "omp".to_string(),
+            header_span: String::new(),
+            project: None,
+        };
+        let inputs = vec![
+            SessionInput {
+                session: session(0, 0, "child", "child.jsonl"),
+                declaration: Some(Declaration {
+                    declared_id: "parent.jsonl".to_string(),
+                    kind: ObservationKind::PayloadField,
+                    field: "omp.parentSession",
+                    payload_span: Some("0:0:1".to_string()),
+                    path_segment: None,
+                }),
+            },
+            SessionInput {
+                session: session(1, 1, "parent-one", "parent.jsonl"),
+                declaration: None,
+            },
+            SessionInput {
+                session: session(2, 1, "parent-two", "parent.jsonl"),
+                declaration: None,
+            },
+        ];
+        let filename_candidates = FilenameCandidateIndex {
+            by_basename: HashMap::from([(
+                "parent.jsonl".to_string(),
+                vec![FilenameCandidateFile {
+                    project: None,
+                    sessions: vec![1, 2],
+                }],
+            )]),
+        };
+        let audit = ase_delegation::audit(&inputs);
+        let diagnostic = filename_candidates.diagnostic(&inputs, &audit.edges[0]);
+
+        assert_eq!(diagnostic["status"], "ambiguous_candidate");
+        assert_eq!(diagnostic["candidate_file_count"], 1);
+        assert_eq!(diagnostic["candidate_session_count"], 2);
+        assert_eq!(diagnostic["candidates"][0]["sessions"].as_array().unwrap().len(), 2);
+        assert!(diagnostic["candidates"][0].get("locator").is_none());
+        let file_only_candidates = FilenameCandidateIndex {
+            by_basename: HashMap::from([(
+                "parent.jsonl".to_string(),
+                vec![FilenameCandidateFile {
+                    project: None,
+                    sessions: Vec::new(),
+                }],
+            )]),
+        };
+        let insufficient = file_only_candidates.diagnostic(&inputs, &audit.edges[0]);
+        assert_eq!(insufficient["status"], "insufficient_evidence");
+        assert_eq!(insufficient["candidate_file_count"], 1);
+        assert_eq!(insufficient["candidate_session_count"], 0);
     }
 }
