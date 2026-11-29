@@ -16,6 +16,7 @@ pub mod analytics;
 pub mod delta;
 pub mod layout;
 pub mod model;
+pub mod tree;
 pub mod project;
 pub mod reopen;
 pub mod util;
@@ -29,6 +30,14 @@ pub use analytics::{
     Coverage, JournalAnalytics, Reconciliation, WindowJson, ANALYTICS_RULE, ANALYTICS_VERSION,
     CLOCK_END_FIELD, CLOCK_START_FIELD, COST_FIELD, DIRECT_PROJECT_PROVENANCE, DURATION_FIELD,
     LATENCY_FIELD, PERIOD_FIELD, PROJECT_PROVENANCE, UNKNOWN_MODEL, UNKNOWN_PROJECT,
+};
+
+pub use tree::{
+    build_tree_report, reconciled as tree_reconciled, reopen_tree, tree_session_key, TreeContract, TreeEvidenceRef,
+    TreeEvidenceSummary, TreeExclusion, TreeLinkStatus, TreeParent, TreePeriodTotals,
+    TreeReconciliation, TreeRejectedEdge, TreeReport, TreeReopenReport, TreeReopenSource,
+    TreeRootRef, TreeScope, TreeSession, TreeSessionRow, TreeTotals, TreeTurnEvidence, TREE_RULE,
+    TREE_VERSION,
 };
 pub use delta::{
     attempt_delta, order_attempts, AttemptDelta, AttemptOrder, AttemptOrderKey, AttemptSide,

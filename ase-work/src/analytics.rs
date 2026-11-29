@@ -197,24 +197,24 @@ impl JournalAnalytics {
 /// Store a millisecond duration as exact fixed-point nanoseconds. A fixed
 /// absolute float epsilon cannot reconcile a sum of ~2e9 ms; integer
 /// accumulation keeps all = leaf + abandoned exact at corpus scale.
-fn duration_ns(ms: f64) -> i128 {
+pub(crate) fn duration_ns(ms: f64) -> i128 {
     (ms * 1_000_000.0).round() as i128
 }
 
-fn ns_to_ms(ns: i128) -> f64 {
+pub(crate) fn ns_to_ms(ns: i128) -> f64 {
     ns as f64 / 1_000_000.0
 }
 
 
 #[derive(Default)]
-struct StatBuild {
+pub(crate) struct StatBuild {
     stats: BucketStats,
     intervals: Vec<(i64, i64)>,
     duration_ns: i128,
 }
 
 impl StatBuild {
-    fn add(&mut self, turn: &RuntimeTurn, window: Option<Window>) {
+    pub(crate) fn add(&mut self, turn: &RuntimeTurn, window: Option<Window>) {
         self.stats.turns += 1;
         let cov = &mut self.stats.coverage;
         cov.turns += 1;
@@ -259,7 +259,7 @@ impl StatBuild {
         }
     }
 
-    fn finish(mut self) -> BucketStats {
+    pub(crate) fn finish(mut self) -> BucketStats {
         self.stats.clock_union_ms = clock_union(&mut self.intervals);
         self.stats.duration_ms = ns_to_ms(self.duration_ns);
         self.stats
