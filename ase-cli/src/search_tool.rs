@@ -240,8 +240,11 @@ pub fn run(args: &[String]) -> Result<()> {
     let scope = scope(&published);
     let hits = search_tool(&published, &idx, &query, phrase, top_k)?;
     let mut rendered: Vec<Value> = Vec::with_capacity(hits.len());
+    let mut freshness_by_file = BTreeMap::new();
     for h in &hits {
-        let fresh = freshness_json(&idx, h.span.file);
+        let fresh = freshness_by_file
+            .entry(h.span.file)
+            .or_insert_with(|| freshness_json(&idx, h.span.file));
         let file = idx.file(h.span.file)?;
         rendered.push(json!({
             "event": h.event,

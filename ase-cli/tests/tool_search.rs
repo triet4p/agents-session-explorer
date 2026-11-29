@@ -323,7 +323,13 @@ fn tool_search_queries_selected_postings_and_pins_reopen() {
     }
     let no_raw = tool_search(&cli, &contents, "SYNTHETIC CMD ALPHA", &["--json"]);
     assert!(no_raw.status.success(), "{}", combined(&no_raw));
-    assert!(field_values(&json(&no_raw), "command").len() >= 1);
+    let no_raw_report = json(&no_raw);
+    assert!(field_values(&no_raw_report, "command").len() >= 1);
+    assert!(no_raw_report["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|hit| hit["freshness"] == "unavailable"));
     let raw_open = cli.run(&reopen);
     assert!(!raw_open.status.success());
     for (moved, original) in hidden {

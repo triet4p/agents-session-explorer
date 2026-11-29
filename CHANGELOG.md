@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Improved response time for `ase search-tool` queries with many hits in one source file; hit order, metadata-only output and verification state remain unchanged.
+
 ### Fixed
 
 - Fixed `ase resolve session:<ID>` and `ase audit delegation` project labels for direct OMP roots: `target_session.project` and `candidate.project` now name the recorded root once instead of appending its basename again. Collection roots keep the project directory label and same-basename roots stay scoped to their own root.
