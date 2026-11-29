@@ -2,6 +2,15 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
+## Sprint 16 đã lập kế hoạch
+
+**[Sprint 16 — Cha phiên có bằng chứng và chi phí cây phiên](sprint-plans/sprint-16.md) — chưa triển khai.** Sau phản hồi `v0.11.0`: phân biệt phiên gốc đã xác minh với khai báo cha chưa nối; đánh giá bare filename OMP chỉ trong tập đã index, giữ trạng thái không đủ chứng cứ; lấy chi phí cây từ một lượt CLI, không tự join `analytics` và `work`. Chỉ nghiệm thu bằng fixture tổng hợp và máy build Windows.
+
+- [ ] Phân loại `chain` và giao hành vi bare filename theo hợp đồng an toàn đã duyệt.
+- [ ] Giao báo cáo chi phí cây cùng pin, số liệu `leaf`/`all`, độ phủ và bằng chứng mở lại.
+- [ ] Trước khi chốt nguồn phát hành: xác định schema OMP cho nhãn subagent có nghĩa và giao lối đọc có bằng chứng mở lại; nhãn UI không tự xác định task, trường JSONL hay basename, và nhãn trùng không tự nối phiên.
+- [ ] Chốt phiên bản (dự kiến `v0.12.0`), kiểm gói Windows x64 và xác minh release đúng tag/bytes nếu được cấp quyền; worktree sạch sau cập nhật tài liệu cuối.
+
 ## Sprint 15 đã phát hành
 
 **[Sprint 15 — Resolve project nhất quán và tool search ít tốn kém hơn](sprint-plans/sprint-15.md) — hoàn tất.** Bản phát hành mới nhất là [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), từ commit `75be8a753ed99a928f6f3cbfaba114ef3e70fb82`. Bản này sửa đường dẫn project bị nối lặp trong `resolve` và tối ưu truy vấn `search-tool`. Kiểm trên fixture tổng hợp và máy build Windows; số đo không đại diện cho corpus thực.

@@ -15,13 +15,13 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Release line for this source snapshot: [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it and verify before running. If that tag is not yet live, build the reviewed source snapshot instead.
-* Earlier published releases: [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; neither contains this snapshot's behavior changes.
+* Release line for this source snapshot: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it and verify before running. If that tag is not yet live, build the reviewed source snapshot instead.
+* Earlier published releases: [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
 
 | Asset | Contents |
 |---|---|
-| [`ase-0.11.0-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.11.0/ase-0.11.0-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
-| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.11.0/SHA256SUMS.txt) | SHA-256 of the archive and its members |
+| [`ase-0.12.0-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.12.0/ase-0.12.0-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
+| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.12.0/SHA256SUMS.txt) | SHA-256 of the archive and its members |
 
 Use both assets from the release page for the version you intend to run. The
 release page is authoritative for publication state; verify the SHA-256 of the
@@ -47,16 +47,16 @@ the bytes equal the published reference, not who produced them.
 ### Verify, extract and run
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\ase-0.11.0-windows-x64.zip'
+$zip = Join-Path $HOME 'Downloads\ase-0.12.0-windows-x64.zip'
 $sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets first
 
-$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.11.0-windows-x64.zip').Line -split '\s+')[0]
+$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.12.0-windows-x64.zip').Line -split '\s+')[0]
 $actual   = ((certutil -hashfile $zip SHA256)[1] -replace ' ', '').ToLowerInvariant()
 if ($actual -ne $expected.ToLowerInvariant()) {
     throw "STOP: archive SHA-256 mismatch. Do not extract or run."
 }
 
-$dest = Join-Path $HOME 'ase-0.11.0'
+$dest = Join-Path $HOME 'ase-0.12.0'
 New-Item -ItemType Directory -Path $dest | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipFile = [System.IO.Compression.ZipFile]::OpenRead($zip)
@@ -71,7 +71,7 @@ finally { $zipFile.Dispose() }
 $ase  = Join-Path $dest 'ase.exe'
 & $ase --help
 if ($LASTEXITCODE -ne 0) { throw 'ase --help failed' }
-& $ase --version   # expect 0.11.0 for this release candidate
+& $ase --version   # expect 0.12.0 for this release candidate
 if ($LASTEXITCODE -ne 0) { throw 'ase --version failed' }
 ```
 
@@ -136,7 +136,7 @@ using `.\target\release\ase.exe` instead of the downloaded `$ase`.
 
 ### Daily fixture lookup
 
-The JSON quick start above is unchanged in `v0.11.0`. The `--text` modes
+The JSON quick start above is unchanged in `v0.12.0`. The `--text` modes
 described here and in the next two sections were introduced in `v0.8.0`; JSON output and
 the `open_args.flags` contract stay the same for automation. Work from a fixture
 in a workspace-local directory whose path contains a space, and always give the
@@ -503,7 +503,7 @@ Requirements:
 - Git, to fetch tagged source when the tag exists; otherwise build from this source snapshot.
 
 ```bash
-git clone --branch v0.11.0 https://github.com/triet4p/agents-session-explorer.git
+git clone --branch v0.12.0 https://github.com/triet4p/agents-session-explorer.git
 cd agents-session-explorer
 cargo build --release --locked --target x86_64-pc-windows-msvc
 # Windows output: target\x86_64-pc-windows-msvc\release\ase.exe

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-29
+
 ### Added
 
 - Added opt-in `--filename-candidates` diagnostics to `ase audit delegation`, `ase resolve session:<ID>` and `ase chain` (session/from-open). They list exact OMP basename candidates from the selected index without changing parent links, locators, routes or task membership.
@@ -11,7 +13,12 @@
 ### Changed
 
 - Changed `ase chain` to keep its existing parent-link match status while separately reporting whether an indexed OMP session is a verified root. Only a reopened header with the exact indexed id and no `parentSession` field is `verified_root`; null, empty, malformed, stale, path-derived and unsupported-provider cases do not establish a root.
+- Updated the workspace and crate versions to `0.12.0` for this release candidate; the index format, field policy, CLI flags and exit codes are unchanged.
 
+### Notes
+
+- Indexes built by `v0.11.0` and earlier remain readable; no index schema/version change, migration, auto-reindex or fallback is performed.
+- The Windows binary is unsigned; verify SHA-256 before extraction and running. A hash match proves byte equality with the published reference, not who produced it.
 
 ## [0.11.0] - 2026-11-29
 
