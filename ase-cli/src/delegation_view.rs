@@ -77,7 +77,14 @@ fn project_labels(
     let mut labels = BTreeMap::new();
     for file in &selection.files {
         if let Some(file_id) = file_by_rel.get(&(file.root.clone(), file.rel.clone())) {
-            labels.insert(*file_id, format!("{}/{}", file.root, file.project));
+            // A direct root already names the project; a collection root needs
+            // its project directory appended to stay scoped to that root.
+            let project = if file.layout == layout::DIRECT {
+                file.root.clone()
+            } else {
+                format!("{}/{}", file.root, file.project)
+            };
+            labels.insert(*file_id, project);
         }
     }
     let report = json!({

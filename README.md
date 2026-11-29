@@ -500,7 +500,10 @@ ambiguous `//` forms stay `unlinked_unsupported` and are never retried as ids.
 Duplicate ids or paths keep every candidate as `unlinked_ambiguous`, a self
 reference stays `unlinked_self`, and reverse `child_session` relations exist
 only for linked declarations. A target locator is emitted only after both
-header spans reopen and match the pinned index. The `delegated_from` contract
+header spans reopen and match the pinned index. Project keys follow the same
+layout rule as the work reports: a direct root is named once by its recorded
+root path, while a collection root keeps its project directory under that root;
+same-basename roots stay separate. The `delegated_from` contract
 is in [DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md#task).
 
 The example uses the synthetic fixtures (`ase fixture-resolve`,

@@ -146,6 +146,55 @@ fn edge_status(edge: &Value) -> &str {
     edge["status"].as_str().unwrap_or("")
 }
 
+fn write_project_journal(path: &Path, id: &str, parent: Option<&str>) {
+    let parent_field = parent
+        .map(|value| format!(",\"parentSession\":\"{value}\""))
+        .unwrap_or_default();
+    let content = format!(
+        "{{\"type\":\"session\",\"version\":3,\"id\":\"{id}\",\"timestamp\":\"2026-11-29T01:02:03.000Z\",\"cwd\":\"C:\\\\SYNTHETIC\\\\resolve-project\",\"title\":\"synthetic resolve project\"{parent_field}}}\n\
+         {{\"type\":\"message\",\"id\":\"{id}-e1\",\"parentId\":null,\"timestamp\":\"2026-11-29T01:02:03.000Z\",\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"text\",\"text\":\"synthetic project journal\"}}]}}}}\n"
+    );
+    fs::create_dir_all(path.parent().expect("journal parent")).expect("journal directory");
+    fs::write(path, content).expect("write journal");
+}
+
+fn index_roots(fixture: &Fixture, label: &str, roots: &[PathBuf]) -> PathBuf {
+    let index = fixture.fixture_dir.join(format!("{label}.ase.index"));
+    let codex = fixture.fixture_dir.join("codex");
+    fs::create_dir_all(&codex).expect("codex root");
+    let mut args: Vec<String> = vec![
+        "index".into(),
+        "--index".into(),
+        fixture.path(&index),
+    ];
+    for root in roots {
+        args.push("--omp-root".into());
+        args.push(fixture.path(root));
+    }
+    args.push("--codex-root".into());
+    args.push(fixture.path(&codex));
+    args.extend(["--layer".into(), "all".into(), "--json".into()]);
+    let refs = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let output = fixture.run(&refs);
+    assert!(
+        output.status.success(),
+        "index failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    index
+}
+
+fn resolve_at(fixture: &Fixture, index: &Path, id: &str) -> Value {
+    let target = format!("session:{id}");
+    fixture.json(&[
+        "resolve",
+        &target,
+        "--index",
+        &fixture.path(index),
+        "--json",
+    ])
+}
+
 #[test]
 fn delegation_matches_full_paths_and_abstains_explicitly() {
     let fixture = Fixture::new("audit");
@@ -379,4 +428,76 @@ fn missing_target_header_reports_unverified_evidence_without_a_locator() {
         "an unreadable target header removes the locator"
     );
     assert_eq!(parent["target"], "path-parent-id");
+}
+
+#[test]
+fn resolve_project_labels_follow_the_indexed_root_scope() {
+    let fixture = Fixture::new("project-labels");
+    let pairs = [
+        (
+            fixture.root.join("one").join("proj"),
+            "one-parent",
+            "one-child",
+        ),
+        (
+            fixture.root.join("two").join("proj"),
+            "two-parent",
+            "two-child",
+        ),
+    ];
+    for (root, parent_id, child_id) in &pairs {
+        write_project_journal(&root.join("parent.jsonl"), parent_id, None);
+        write_project_journal(&root.join("child.jsonl"), child_id, Some(parent_id));
+    }
+    let roots = pairs.iter().map(|pair| pair.0.clone()).collect::<Vec<_>>();
+    let direct_index = index_roots(&fixture, "direct", &roots);
+    let first = fixture.path(&pairs[0].0);
+    let second = fixture.path(&pairs[1].0);
+    assert_ne!(first, second, "same-basename roots must stay distinct");
+    for (child_id, expected) in [("one-child", &first), ("two-child", &second)] {
+        let resolved = resolve_at(&fixture, &direct_index, child_id);
+        let parent = relation(&resolved, "parent_session").expect("parent relation");
+        assert_eq!(
+            parent["target_session"]["project"].as_str(),
+            Some(expected.as_str()),
+            "a direct root already names the project"
+        );
+        assert_eq!(
+            parent["candidates"][0]["project"].as_str(),
+            Some(expected.as_str())
+        );
+        assert_eq!(parent["cross_project"], false);
+        assert_eq!(parent["link_status"], "linked");
+    }
+
+    let hub = fixture.root.join("hub");
+    write_project_journal(&hub.join("alpha").join("parent.jsonl"), "alpha-parent", None);
+    write_project_journal(
+        &hub.join("alpha").join("child.jsonl"),
+        "alpha-child",
+        Some("alpha-parent"),
+    );
+    write_project_journal(&hub.join("beta").join("parent.jsonl"), "beta-parent", None);
+    write_project_journal(
+        &hub.join("beta").join("cross.jsonl"),
+        "beta-cross",
+        Some("alpha-parent"),
+    );
+    let collection_index = index_roots(&fixture, "collection", &[hub.clone()]);
+    let hub_path = fixture.path(&hub);
+    let alpha = format!("{hub_path}/alpha");
+    let beta = format!("{hub_path}/beta");
+    assert_ne!(alpha, beta, "collection projects stay distinct");
+
+    let same_project = resolve_at(&fixture, &collection_index, "alpha-child");
+    let parent = relation(&same_project, "parent_session").expect("parent relation");
+    assert_eq!(parent["target_session"]["project"].as_str(), Some(alpha.as_str()));
+    assert_eq!(parent["candidates"][0]["project"].as_str(), Some(alpha.as_str()));
+    assert_eq!(parent["cross_project"], false);
+
+    let cross_project = resolve_at(&fixture, &collection_index, "beta-cross");
+    let parent = relation(&cross_project, "parent_session").expect("parent relation");
+    assert_eq!(parent["target_session"]["project"].as_str(), Some(alpha.as_str()));
+    assert_eq!(parent["candidates"][0]["project"].as_str(), Some(alpha.as_str()));
+    assert_eq!(parent["cross_project"], true);
 }

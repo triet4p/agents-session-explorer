@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed `ase resolve session:<ID>` and `ase audit delegation` project labels for direct OMP roots: `target_session.project` and `candidate.project` now name the recorded root once instead of appending its basename again. Collection roots keep the project directory label and same-basename roots stay scoped to their own root.
+
 ## [0.10.1] - 2026-11-29
 
 ### Changed
