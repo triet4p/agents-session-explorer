@@ -9,6 +9,7 @@
 ### Fixed
 
 - Fixed `ase resolve session:<ID>` and `ase audit delegation` project labels for direct OMP roots: `target_session.project` and `candidate.project` now name the recorded root once instead of appending its basename again. Collection roots keep the project directory label and same-basename roots stay scoped to their own root.
+- Fixed `--tool-layer` cap accounting for over-long tool names: names beyond 64 characters are now flagged `truncated` and counted in the build report, like the other capped fields. The retained prefix, search behavior and verified reopen contract are unchanged; no index format or field policy changed.
 
 ## [0.10.1] - 2026-11-29
 

@@ -147,24 +147,24 @@ impl ToolExtraction {
     }
 }
 
-fn normalize_name(raw: &str) -> String {
-    let kept: String = raw
-        .trim()
-        .to_lowercase()
-        .chars()
-        .take(NAME_LIMIT)
-        .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '_' | '-' | '.') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
+fn normalize_name(raw: &str) -> (String, bool) {
+    let mut kept = String::new();
+    let mut truncated = false;
+    for (i, c) in raw.trim().to_lowercase().chars().enumerate() {
+        if i == NAME_LIMIT {
+            truncated = true;
+            break;
+        }
+        kept.push(if c.is_alphanumeric() || matches!(c, '_' | '-' | '.') {
+            c
+        } else {
+            '_'
+        });
+    }
     if kept.is_empty() {
-        "unknown".to_string()
+        ("unknown".to_string(), truncated)
     } else {
-        kept
+        (kept, truncated)
     }
 }
 
@@ -199,7 +199,7 @@ fn push_string(
         return;
     };
     let (value, truncated) = if normalize {
-        (normalize_name(raw), false)
+        normalize_name(raw)
     } else {
         truncate(raw, field.limit())
     };
@@ -477,5 +477,41 @@ mod tests {
         )
         .unwrap();
         assert_eq!(field_digest(&reopened), field_digest(candidate));
+    }
+
+    #[test]
+    fn over_limit_names_report_truncation_at_the_character_cap() {
+        let at_limit = format!("ZQNAMEAT{}é", "a".repeat(NAME_LIMIT - 9));
+        assert_eq!(at_limit.chars().count(), NAME_LIMIT);
+        let over_limit = format!("{at_limit}-ZQNAMETAIL");
+        let omp_call = |name: &str| {
+            format!(
+                r#"{{"type":"message","message":{{"role":"assistant","content":[{{"type":"toolCall","name":"{name}","args":{{"command":"SYNTHETIC_CMD"}}}}]}}}}"#
+            )
+        };
+
+        let at = tool_candidates(Provider::Omp, omp_call(&at_limit).as_bytes());
+        let at_name = at.candidates.iter().find(|c| c.field == ToolField::Name).unwrap();
+        assert_eq!(at_name.value.chars().count(), NAME_LIMIT);
+        assert!(!at_name.truncated);
+        assert_eq!(at.skipped.get("truncated"), None);
+
+        let raw = omp_call(&over_limit);
+        let over = tool_candidates(Provider::Omp, raw.as_bytes());
+        let name = over.candidates.iter().find(|c| c.field == ToolField::Name).unwrap();
+        assert!(name.truncated);
+        assert_eq!(name.value.chars().count(), NAME_LIMIT);
+        assert_eq!(name.value, at_limit.to_lowercase());
+        assert_eq!(over.skipped.get("truncated"), Some(&1));
+
+        let reopened = extract_tool_field(
+            Provider::Omp,
+            raw.as_bytes(),
+            &name.selector,
+            ToolField::Name,
+        )
+        .unwrap();
+        assert!(reopened.truncated);
+        assert_eq!(field_digest(&reopened), field_digest(name));
     }
 }
