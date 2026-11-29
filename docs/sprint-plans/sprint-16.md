@@ -1,6 +1,6 @@
 # Sprint 16 — Cha phiên có bằng chứng và chi phí cây phiên
 
-**Trạng thái:** Đã lập kế hoạch, chưa triển khai. **Đích dự kiến:** `v0.12.0` Windows x64; chốt phiên bản khi chuẩn bị release.
+**Trạng thái:** Hoàn tất; phát hành [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0) từ commit `20781e4ddfc3f8dcf68c625e33b520b796bafb12`.
 
 ## Mục tiêu và phạm vi
 
@@ -60,11 +60,11 @@ Route đề xuất để Main chốt trước giao việc. **Light**: worker ki�
 - [x] **ASE-S16-T6 — Chốt metadata nguồn của phiên bản phát hành.** *Light; review độc lập version/doc sync; commit nếu được cấp.* Sau T5 và T10. Review PASS: `artifacts/sprint-16/reviews/ase-s16-t6-attempt-1-round-1.md`.
     - Chốt `v0.12.0` nếu nội dung và compatibility đã duyệt phù hợp; nếu không, trình chủ dự án chốt version trước khi build/tag. Đồng bộ version crate/workspace, `Cargo.lock`, mục release/`Unreleased` trong CHANGELOG, README download/kiểm checksum/runtime/trạng thái ký và hướng dẫn index cũ hoặc reindex nếu cần; notices nếu dependency/target đổi. Đóng băng commit/tree nguồn sạch (không scratch, bằng chứng nội bộ, binary, dữ liệu thật). Không gọi là đã phát hành khi chưa xác minh release công khai.
 
-- [ ] **ASE-S16-T7 — Đóng gói và kiểm ứng viên Windows x64.** *Light; review độc lập PASS trên đúng commit và bytes gói; không commit binary.* Sau T6.
+- [x] **ASE-S16-T7 — Đóng gói và kiểm ứng viên Windows x64.** *Light; review độc lập PASS trên đúng commit và bytes gói; không commit binary.* Sau T6. [Bằng chứng](../../artifacts/sprint-16/ASE-S16-T7/summary-a1.md), [review PASS](../../artifacts/sprint-16/reviews/ase-s16-t7-attempt-a1-round-1.md).
     - Theo [recipe repo](../WINDOWS_BINARY_ASSESSMENT.md#8-bản-ghi-phát-hành): build sạch đúng commit/tree với `--release --locked --target x86_64-pc-windows-msvc`, remap Rust/MSVC, ghi full commit/tree, lockfile digest, toolchain, PE/runtime, chữ ký thực tế và kiểm dấu vết build. Gói `ase-0.12.0-windows-x64.zip` (hoặc version đã chốt) chứa đúng bốn file phẳng `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt`; `SHA256SUMS.txt` gồm ZIP và thành viên. Đối chiếu tài liệu/giấy phép với source, verify ZIP trước giải nén rồi đối chiếu từng file. Smoke trên chính `ase.exe` giải nén: `--version`/`--help`, root vs abstain/link, pin đúng/sai, và chi phí tree fixture bao gồm phần thiếu. Không suy ra Windows sạch, SmartScreen, khả năng tái lập byte hay nền tảng khác. Đổi commit/bytes phải quay lại kiểm ứng viên bị đổi.
     - Trên cùng EXE giải nén, kiểm thêm một nhãn semantic theo lối đọc T10 và một ca nhãn trùng phải abstain khi chọn phiên con; xác nhận không tạo task/membership. Dùng fixture tổng hợp đã duyệt, không đổi ranh giới review hay quyền đóng gói/phát hành.
 
-- [ ] **ASE-S16-T8 — Phát hành và xác minh đúng ứng viên đã duyệt.** *Light; Main đối chiếu tag/ref/release và bytes tải lại với bằng chứng T7; quyền push/tag/publish riêng.* Sau T7.
+- [x] **ASE-S16-T8 — Phát hành và xác minh đúng ứng viên đã duyệt.** *Light; Main đối chiếu tag/ref/release và bytes tải lại với bằng chứng T7; quyền push/tag/publish riêng.* Sau T7. [Release v0.12.0](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0), [bằng chứng](../../artifacts/sprint-16/ASE-S16-T8/summary-a1.md).
     - Với quyền rõ ràng và nguồn/worktree sạch, tag `v0.12.0` (hoặc version đã chốt, không ghi đè tag/asset) đúng commit T7 trên ref đích được duyệt; release công khai đúng tag và chỉ upload ZIP + checksum đã duyệt. Tải lại cả hai, đối chiếu SHA-256 với bản duyệt, hash thành viên và `ase --version` của EXE giải nén. Dừng nếu thiếu quyền, lệch ref/tag/version/bytes hoặc có thay đổi ngoài scope; không lấy bản rebuild thay bytes đã duyệt. Ghi link release và kết quả kiểm ngắn, nêu giới hạn bằng chứng Windows fixture/máy build.
 
 ## Quyết định, quyền và đóng sprint

@@ -15,7 +15,7 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Release line for this source snapshot: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it and verify before running. If that tag is not yet live, build the reviewed source snapshot instead.
+* Latest release: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0). Download the versioned archive and checksum from the release page and verify before running.
 * Earlier published releases: [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
 
 | Asset | Contents |
@@ -71,7 +71,7 @@ finally { $zipFile.Dispose() }
 $ase  = Join-Path $dest 'ase.exe'
 & $ase --help
 if ($LASTEXITCODE -ne 0) { throw 'ase --help failed' }
-& $ase --version   # expect 0.12.0 for this release candidate
+& $ase --version   # expect 0.12.0
 if ($LASTEXITCODE -ne 0) { throw 'ase --version failed' }
 ```
 

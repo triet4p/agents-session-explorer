@@ -2,18 +2,18 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
-## Sprint 16 đã lập kế hoạch
+## Sprint 16 đã phát hành
 
-**[Sprint 16 — Cha phiên có bằng chứng và chi phí cây phiên](sprint-plans/sprint-16.md) — chưa triển khai.** Sau phản hồi `v0.11.0`: phân biệt phiên gốc đã xác minh với khai báo cha chưa nối; đánh giá bare filename OMP chỉ trong tập đã index, giữ trạng thái không đủ chứng cứ; lấy chi phí cây từ một lượt CLI, không tự join `analytics` và `work`. Chỉ nghiệm thu bằng fixture tổng hợp và máy build Windows.
+**[Sprint 16 — Cha phiên có bằng chứng và chi phí cây phiên](sprint-plans/sprint-16.md) — hoàn tất.** [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0) phát hành từ commit `20781e4ddfc3f8dcf68c625e33b520b796bafb12`, trên bằng chứng fixture tổng hợp và máy build Windows.
 
-- [ ] Phân loại `chain` và giao hành vi bare filename theo hợp đồng an toàn đã duyệt.
-- [ ] Giao báo cáo chi phí cây cùng pin, số liệu `leaf`/`all`, độ phủ và bằng chứng mở lại.
-- [ ] Trước khi chốt nguồn phát hành: xác định schema OMP cho nhãn subagent có nghĩa và giao lối đọc có bằng chứng mở lại; nhãn UI không tự xác định task, trường JSONL hay basename, và nhãn trùng không tự nối phiên.
-- [ ] Chốt phiên bản (dự kiến `v0.12.0`), kiểm gói Windows x64 và xác minh release đúng tag/bytes nếu được cấp quyền; worktree sạch sau cập nhật tài liệu cuối.
+- [x] Phân biệt root đã xác minh; cung cấp ứng viên bare filename opt-in mà không tự nối cha.
+- [x] Giao báo cáo chi phí cây có pin, coverage và bằng chứng mở lại.
+- [x] Đọc nhãn subagent OMP có provenance; nhãn trùng không tự nối phiên hoặc xác định task.
+- [x] Đóng gói Windows x64, [review T7 PASS](../artifacts/sprint-16/reviews/ase-s16-t7-attempt-a1-round-1.md) và [xác minh T8](../artifacts/sprint-16/ASE-S16-T8/summary-a1.md) trên tag và asset tải lại. Binary unsigned; chưa kiểm máy sạch hoặc SmartScreen.
 
 ## Sprint 15 đã phát hành
 
-**[Sprint 15 — Resolve project nhất quán và tool search ít tốn kém hơn](sprint-plans/sprint-15.md) — hoàn tất.** Bản phát hành mới nhất là [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), từ commit `75be8a753ed99a928f6f3cbfaba114ef3e70fb82`. Bản này sửa đường dẫn project bị nối lặp trong `resolve` và tối ưu truy vấn `search-tool`. Kiểm trên fixture tổng hợp và máy build Windows; số đo không đại diện cho corpus thực.
+**[Sprint 15 — Resolve project nhất quán và tool search ít tốn kém hơn](sprint-plans/sprint-15.md) — hoàn tất.** [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0) phát hành từ commit `75be8a753ed99a928f6f3cbfaba114ef3e70fb82`. Bản này sửa đường dẫn project bị nối lặp trong `resolve` và tối ưu truy vấn `search-tool`. Kiểm trên fixture tổng hợp và máy build Windows; số đo không đại diện cho corpus thực.
 
 - [x] Chốt phép đo tái lập, sửa resolve và kiểm cách hiểu truncate/parent.
 - [x] Đối chiếu tối ưu `search-tool`; đo và phân tích chi phí build/dung lượng `contents`. Theo tiêu chí T6 đã được chủ dự án duyệt, không giao thay đổi tối ưu build/dung lượng chưa chứng minh lợi ích.
