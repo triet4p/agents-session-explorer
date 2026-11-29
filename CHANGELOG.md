@@ -2,14 +2,23 @@
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-29
+
 ### Changed
 
-- Improved response time for `ase search-tool` queries with many hits in one source file; hit order, metadata-only output and verification state remain unchanged.
+- Updated the workspace and crate versions to `0.11.0` for this release candidate; the index format, field policy, CLI flags and exit codes are unchanged.
+- Improved response time for `ase search-tool` queries when many hits come from one indexed file: the freshness lookup is reused within that invocation. Hit order, top-k results, metadata-only output and verification state stay unchanged. The measured gain was confined to a large-result single-file synthetic fixture; no general latency improvement is claimed.
 
 ### Fixed
 
 - Fixed `ase resolve session:<ID>` and `ase audit delegation` project labels for direct OMP roots: `target_session.project` and `candidate.project` now name the recorded root once instead of appending its basename again. Collection roots keep the project directory label and same-basename roots stay scoped to their own root.
 - Fixed `--tool-layer` cap accounting for over-long tool names: names beyond 64 characters are now flagged `truncated` and counted in the build report, like the other capped fields. The retained prefix, search behavior and verified reopen contract are unchanged; no index format or field policy changed.
+
+### Notes
+
+- No tool-layer build-time or storage improvement is claimed. A measured SQLite page-size candidate showed no `contents` benefit and was reverted; build and storage behavior are unchanged.
+- `truncated` counts values that exceeded a per-field cap and were indexed as a retained prefix; non-allowlisted, malformed or wrong-type values are counted under `skipped` reasons. Counts come from synthetic fixtures, so no conclusion is drawn about the `43.667 truncated` figure in the user report. Indexes built by `v0.10.1` remain readable; this fix changes build-time accounting, not the index format.
+- This section records the release candidate prepared from Sprint 15. The published tag and assets are authoritative for release state.
 
 ## [0.10.1] - 2026-11-29
 

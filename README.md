@@ -15,19 +15,19 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Release line for this source snapshot: [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it, then verify before running.
-* Earlier published release: [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; it does not contain this snapshot's documentation and version-metadata changes.
+* Release line for this source snapshot: [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0). The release page is authoritative for which tag and assets are live; download the versioned archive and checksum from it and verify before running. If that tag is not yet live, build the reviewed source snapshot instead.
+* Earlier published releases: [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; neither contains this snapshot's behavior changes.
 
 | Asset | Contents |
 |---|---|
-| [`ase-0.10.1-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.1/ase-0.10.1-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
-| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.10.1/SHA256SUMS.txt) | SHA-256 of the archive and its members |
+| [`ase-0.11.0-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.11.0/ase-0.11.0-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
+| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.11.0/SHA256SUMS.txt) | SHA-256 of the archive and its members |
 
 Use both assets from the release page for the version you intend to run. The
 release page is authoritative for publication state; verify the SHA-256 of the
 archive before extraction instead of inferring trust from a link. The earlier
-`v0.10.0` and `v0.7.0` archives remain on their own release pages; `v0.7.0`
-predates the project `LICENSE` and the `--text` modes.
+`v0.10.1`, `v0.10.0` and `v0.7.0` archives remain on their own release pages;
+`v0.7.0` predates the project `LICENSE` and the `--text` modes.
 
 Requirements:
 
@@ -47,16 +47,16 @@ the bytes equal the published reference, not who produced them.
 ### Verify, extract and run
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\ase-0.10.1-windows-x64.zip'
+$zip = Join-Path $HOME 'Downloads\ase-0.11.0-windows-x64.zip'
 $sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets first
 
-$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.10.1-windows-x64.zip').Line -split '\s+')[0]
+$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.11.0-windows-x64.zip').Line -split '\s+')[0]
 $actual   = ((certutil -hashfile $zip SHA256)[1] -replace ' ', '').ToLowerInvariant()
 if ($actual -ne $expected.ToLowerInvariant()) {
     throw "STOP: archive SHA-256 mismatch. Do not extract or run."
 }
 
-$dest = Join-Path $HOME 'ase-0.10.1'
+$dest = Join-Path $HOME 'ase-0.11.0'
 New-Item -ItemType Directory -Path $dest | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipFile = [System.IO.Compression.ZipFile]::OpenRead($zip)
@@ -71,6 +71,8 @@ finally { $zipFile.Dispose() }
 $ase  = Join-Path $dest 'ase.exe'
 & $ase --help
 if ($LASTEXITCODE -ne 0) { throw 'ase --help failed' }
+& $ase --version   # expect 0.11.0 for this release candidate
+if ($LASTEXITCODE -ne 0) { throw 'ase --version failed' }
 ```
 
 There is no installer: extraction creates or changes nothing outside the destination
@@ -134,7 +136,7 @@ using `.\target\release\ase.exe` instead of the downloaded `$ase`.
 
 ### Daily fixture lookup
 
-The JSON quick start above is unchanged in `v0.10.1`. The `--text` modes
+The JSON quick start above is unchanged in `v0.11.0`. The `--text` modes
 described here and in the next two sections were introduced in `v0.8.0`; JSON output and
 the `open_args.flags` contract stay the same for automation. Work from a fixture
 in a workspace-local directory whose path contains a space, and always give the
@@ -342,6 +344,24 @@ before this layer (or with `--tool-layer off`) keeps its address/prose reads
 and old `open_args` flags; old readers ignore the extra `tool` field and never
 claim to read the new layer.
 
+A field longer than its cap is stored as the retained prefix and reported
+`truncated` in the build report; the part past the cap is not searchable, but a
+verified `open --content` can still reveal that prefix. Values that are not
+allowlisted, malformed or of the wrong type are under `skipped` reasons, not
+`truncated`. This is field-policy capping, not a failed build. The `truncated`
+count now also covers tool names longer than 64 characters; an index built by
+`v0.10.1` is still readable, but its build report undercounts over-cap names.
+
+For a large result set from one indexed file, the command reuses that file's
+freshness lookup within the invocation. Results, tie order, `--top-k`, privacy
+and reopen behavior are unchanged; the measured gain was limited to a large
+single-file synthetic fixture, not a general latency claim.
+
+No in-place migration or automatic reindex occurs. Rebuild from explicit roots
+only when you want a new snapshot, for example current truncation counters or a
+different `--tool-layer` mode. A new generation invalidates saved `open_args`
+pins, so search again for fresh flags instead of editing an old pin.
+
 ### Read the ordinal window around a hit
 
 `ase search` and `ase search-tool` hits are unverified index coordinates. Each
@@ -416,7 +436,7 @@ Requirements:
 - Git, to fetch tagged source when the tag exists; otherwise build from this source snapshot.
 
 ```bash
-git clone --branch v0.10.1 https://github.com/triet4p/agents-session-explorer.git
+git clone --branch v0.11.0 https://github.com/triet4p/agents-session-explorer.git
 cd agents-session-explorer
 cargo build --release --locked --target x86_64-pc-windows-msvc
 # Windows output: target\x86_64-pc-windows-msvc\release\ase.exe
@@ -638,6 +658,10 @@ is required to reopen its evidence.
   byte-reproducible: PE timestamps and PDB identity change per build.
 - No real-user pilot or real corpus was run for this release. Counts quoted in
   older design records are fixture measurements and are not product claims.
+- No tool-layer build-time or storage improvement is claimed: a measured SQLite
+  page-size candidate showed no `contents` benefit and was reverted. Truncation
+  counts and tool-search timing are synthetic-fixture observations, not corpus
+  conclusions.
 
 ## Uninstall
 
