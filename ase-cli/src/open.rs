@@ -8,6 +8,8 @@ use crate::index::{index_path, require_publication};
 use crate::session_nav::session_args;
 use crate::show::{freshness_json, span_label};
 use crate::show_nav::show_args;
+use crate::index_scope::guard_indexed_source;
+
 
 use ase_core::{err, EventKind, RawStore, Result};
 use ase_index::{FsRawStore, Index};
@@ -271,6 +273,9 @@ pub fn run(args: &[String]) -> Result<()> {
         {
             return Err(err("tool call mapping does not address a call event"));
         }
+        guard_indexed_source(idx.file(span.file)?.path())
+            .map_err(|_| err("open: indexed source is unavailable or is a link/reparse point"))?;
+
         let raw = match store.span(span) {
             Ok(raw) => raw,
             Err(e) => return Err(if text { err(RAW_READ_TEXT_ERROR) } else { e }),
@@ -354,6 +359,9 @@ pub fn run(args: &[String]) -> Result<()> {
     if span != record.span {
         return Err(err("block span differs from pinned address"));
     }
+    guard_indexed_source(idx.file(span.file)?.path())
+        .map_err(|_| err("open: indexed source is unavailable or is a link/reparse point"))?;
+
     let raw = match store.span(span) {
         Ok(raw) => raw,
         Err(e) => {

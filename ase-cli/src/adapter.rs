@@ -73,10 +73,16 @@ impl StockView for AdapterView {
     }
 
     fn bytes(&self, file: u32) -> Result<Arc<[u8]>> {
+        let source = self.idx.file(file)?;
+        crate::index_scope::guard_indexed_source(source.path())
+            .map_err(|_| err("adapter: indexed source is unavailable or is a link/reparse point"))?;
         self.store.bytes(file)
     }
 
     fn span_bytes(&self, span: SpanRef) -> Result<Vec<u8>> {
+        let source = self.idx.file(span.file)?;
+        crate::index_scope::guard_indexed_source(source.path())
+            .map_err(|_| err("adapter: indexed source is unavailable or is a link/reparse point"))?;
         self.store.span(span)
     }
 

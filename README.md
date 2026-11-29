@@ -406,6 +406,17 @@ session:PARENT` with the same `--index` and `--generation`, and the parent's
 `resolve`/`show` flags keep that pin for the next open. A stale pin stops with
 `generation_mismatch` (exit `4`) before raw is read.
 
+`parent.root_verification` is separate from the existing `parent.status` and
+`parent.kind` link-match result. It reports `verified_root` only when the raw OMP
+`session` header reopens on the pinned snapshot, its explicit id matches the
+indexed session, and `parentSession` is absent. A non-empty string is
+`declared_parent` even if no indexed target matches. Explicit `null`, an empty
+string, a non-string value, a missing or path-derived id, an unreadable,
+malformed or changed header, and providers without this parent-field schema do
+not prove a root. `from-open` also refuses an unverified block; a verified block
+does not verify the session header or parent graph.
+
+
 ```powershell
 $hit = (& $ase search 'CHAIN_CHILD_PROSE' --index $index --json --open-args | ConvertFrom-Json).hits[0]
 $opened = & $ase open @($hit.open_args.flags) --show-args --chain-args --json | ConvertFrom-Json

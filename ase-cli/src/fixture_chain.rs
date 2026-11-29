@@ -234,6 +234,45 @@ pub fn run(args: &[String]) -> Result<()> {
             "CHAIN_ORPHAN_TOKEN",
         )],
     )?;
+    let mut null_parent = session("chain-null-child", "C:\\SYNTHETIC\\alpha", None);
+    null_parent["parentSession"] = Value::Null;
+    write_jsonl(
+        &alpha_children.join("chain-null-child.jsonl"),
+        &[null_parent, user("chain-null-user", "SYNTHETIC null parent field")],
+    )?;
+    let mut empty_parent = session("chain-empty-child", "C:\\SYNTHETIC\\alpha", None);
+    empty_parent["parentSession"] = json!("");
+    write_jsonl(
+        &alpha_children.join("chain-empty-child.jsonl"),
+        &[empty_parent, user("chain-empty-user", "SYNTHETIC empty parent field")],
+    )?;
+    let mut wrong_type_parent = session("raw-wrong-type-id", "C:\\SYNTHETIC\\alpha", None);
+    wrong_type_parent["parentSession"] = json!(17);
+    write_jsonl(
+        &alpha_children.join("chain-wrong-type-child.jsonl"),
+        &[wrong_type_parent, user("chain-wrong-type-user", "SYNTHETIC wrong-type parent field")],
+    )?;
+    write_jsonl(
+        &alpha_children.join("chain-no-id-child.jsonl"),
+        &[
+            json!({"type": "session", "version": 3, "timestamp": TS, "cwd": "C:\\SYNTHETIC\\alpha"}),
+            user("chain-no-id-user", "SYNTHETIC header without session id"),
+        ],
+    )?;
+    write_jsonl(
+        &alpha_children.join("chain-no-header-child.jsonl"),
+        &[user("chain-no-header-user", "SYNTHETIC session without header")],
+    )?;
+    let malformed_line = serde_json::to_string(&user(
+        "chain-malformed-user",
+        "SYNTHETIC malformed header",
+    ))
+    .map_err(|e| err(format!("fixture json: {e}")))?;
+    fs::write(
+        alpha_children.join("chain-malformed-child.jsonl"),
+        format!("{{not-json\n{malformed_line}\n"),
+    )
+    .map_err(|_| err("write malformed synthetic journal"))?;
     write_jsonl(
         &alpha_children.join("chain-outside-child.jsonl"),
         &child_lines(
@@ -254,6 +293,22 @@ pub fn run(args: &[String]) -> Result<()> {
     write_jsonl(
         &alpha_children.join("chain-dup-child.jsonl"),
         &child_lines("chain-dup-child", "chain-duplicate-parent", "SYNTHETIC duplicate-parent child prose"),
+    )?;
+    write_jsonl(
+        &alpha_children.join("chain-self-child.jsonl"),
+        &child_lines(
+            "chain-self-child",
+            "chain-self-child",
+            "SYNTHETIC self parent",
+        ),
+    )?;
+    write_jsonl(
+        &alpha_children.join("chain-unsupported-child.jsonl"),
+        &child_lines(
+            "chain-unsupported-child",
+            "../unsupported.jsonl",
+            "SYNTHETIC unsupported parent form",
+        ),
     )?;
 
     write_jsonl(

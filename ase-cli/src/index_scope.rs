@@ -162,6 +162,11 @@ fn guard_source(path: &str, checked: &mut BTreeSet<PathBuf>) -> Result<()> {
     }
     Ok(())
 }
+/// Check a recorded source path before a one-off raw evidence reopen.
+pub(crate) fn guard_indexed_source(path: &str) -> Result<()> {
+    guard_source(path, &mut BTreeSet::new())
+}
+
 
 /// Resolve one command's address, generation and effective OMP roots without
 /// consulting the environment or home directory for a source.

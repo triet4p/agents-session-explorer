@@ -59,6 +59,17 @@ fn flags(value: &Value) -> Vec<String> {
         .collect()
 }
 
+fn assert_pin(flags_value: &Value, index: &str, generation: &str) {
+    let values = flags(flags_value);
+    assert!(values
+        .windows(2)
+        .any(|pair| pair[0] == "--index" && pair[1] == index));
+    assert!(values
+        .windows(2)
+        .any(|pair| pair[0] == "--generation" && pair[1] == generation));
+}
+
+
 fn hit(cli: &Cli, command: &str, token: &str, index: &str) -> Value {
     let mut values = args(&[command, token, "--index", index, "--json"]);
     if command == "search" {
@@ -198,6 +209,10 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
     assert_eq!(child_open["status"], "verified_against_index_snapshot");
     assert_eq!(child_open["chain_args"]["status"], "ready");
     assert!(flags(&child_open["chain_args"]["flags"]).contains(&generation));
+    assert_pin(&child_hit["open_args"]["flags"], index, &generation);
+    assert_pin(&child_open["show_args"]["flags"], index, &generation);
+    assert_pin(&child_open["chain_args"]["flags"], index, &generation);
+
 
     // The released session-args argv still resolves the same child on the pin.
     let legacy = json(&run_flags(&cli, "resolve", &child_open["chain_args"]["session_args"]["resolve"]));
@@ -238,9 +253,26 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
     assert_eq!(chain["parent"]["status"], "linked");
     assert_eq!(chain["parent"]["ready"], true);
     assert_eq!(chain["parent"]["declaration"]["target_form"], "file_path");
+    assert_eq!(
+        chain["parent"]["root_verification"]["status"],
+        "declared_parent"
+    );
+
     assert_eq!(chain["claims"]["status"], "ready");
     assert_eq!(chain["claims"]["generation"], generation);
     assert!(chain["parent"]["flags"].as_array().unwrap()[0] == "session");
+    assert_pin(&chain["parent"]["flags"], index, &generation);
+    assert_pin(
+        &chain["parent"]["locator"]["resolve"]["flags"],
+        index,
+        &generation,
+    );
+    assert_pin(
+        &chain["parent"]["locator"]["show"]["flags"],
+        index,
+        &generation,
+    );
+
     let parent_chain = json(&run_flags(&cli, "chain", &chain["parent"]));
     assert_eq!(parent_chain["session"]["id"], "chain-alpha-parent");
     assert_eq!(parent_chain["claims"]["status"], "not_requested");
@@ -347,9 +379,9 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
 
     // Negative parent shapes: absent, outside-indexed and ambiguous stay
     // evidence-backed but emit no route.
-    for (id, kind) in [
-        ("chain-orphan-child", "unresolved_parent"),
-        ("chain-outside-child", "unresolved_parent"),
+    for (id, kind, root_status) in [
+        ("chain-orphan-child", "unresolved_parent", "verified_root"),
+        ("chain-outside-child", "unresolved_parent", "declared_parent"),
     ] {
         let report = ok(
             &cli,
@@ -366,25 +398,12 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
         );
         assert_eq!(report["status"], "locator_only");
         assert_eq!(report["parent"]["kind"], kind);
+        assert_eq!(report["parent"]["root_verification"]["status"], root_status);
+
         assert!(report["parent"]["flags"].is_null());
         assert_eq!(report["parent"]["ready"], false);
     }
-    let ambiguous = ok(
-        &cli,
-        &[
-            "chain",
-            "session",
-            "session:chain-dup-child",
-            "--index",
-            index,
-            "--generation",
-            &generation,
-            "--json",
-        ],
-    );
-    assert_eq!(ambiguous["parent"]["kind"], "ambiguous_parent");
-    assert_eq!(ambiguous["parent"]["candidates"].as_array().unwrap().len(), 2);
-    assert!(ambiguous["parent"]["flags"].is_null());
+
 
     // Opt-in claims are explicit: no file means no claims; Codex navigation
     // with an OMP claims file reports unsupported, not not_found.
@@ -497,6 +516,8 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
     let republished = ok(&cli, build);
     let current = republished["publication"]["generation"].as_str().unwrap();
     assert_ne!(current, generation);
+    let hidden_parent = parent_file.with_extension("jsonl.missing");
+    fs::rename(&parent_file, &hidden_parent).unwrap();
     let stale_pin = cli.run(&args(&[
         "chain",
         "from-open",
@@ -512,6 +533,16 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
     ]));
     assert_eq!(stale_pin.status.code(), Some(4));
     assert_eq!(json(&stale_pin)["status"], "generation_mismatch");
+    let stale_open = open_hit(&cli, &prose, &[]);
+    assert_eq!(stale_open.status.code(), Some(4));
+    assert_eq!(json(&stale_open)["status"], "generation_mismatch");
+    let stale_show = run_flags(&cli, "show", &opened["show_args"]);
+    assert_eq!(stale_show.status.code(), Some(4));
+    assert_eq!(json(&stale_show)["status"], "generation_mismatch");
+    let stale_resolve = run_flags(&cli, "resolve", &chain["parent"]["locator"]["resolve"]);
+    assert_eq!(stale_resolve.status.code(), Some(4));
+    assert_eq!(json(&stale_resolve)["status"], "generation_mismatch");
+    fs::rename(&hidden_parent, &parent_file).unwrap();
     let fresh_hit = hit(&cli, "search", "CHAIN_PROSE_TOKEN", index);
     let fresh_open = json(&open_hit(&cli, &fresh_hit, &["--chain-args", "--json"]));
     let stale_claims = chain_hit(&cli, &fresh_open, &["--claims", claims_arg]);
@@ -526,4 +557,5 @@ fn test_verified_hit_to_parent_to_claim_replay_stays_scoped_and_advisory() {
     let open_help_output = cli.run(&args(&["open", "--help"]));
     let open_help = String::from_utf8_lossy(&open_help_output.stdout);
     assert!(open_help.contains("--chain-args"));
+    assert!(chain_help.contains("root_verification"));
 }

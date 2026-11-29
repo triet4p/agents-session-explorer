@@ -16,18 +16,25 @@ use serde_json::{json, Value};
 /// The session id declared by one header line, parsed from its raw bytes.
 pub(crate) fn declared_session_id(provider: Provider, raw: &[u8]) -> Option<String> {
     let value: Value = serde_json::from_slice(raw).ok()?;
+    declared_session_id_value(provider, &value).map(str::to_string)
+}
+
+pub(crate) fn declared_session_id_value<'a>(
+    provider: Provider,
+    value: &'a Value,
+) -> Option<&'a str> {
     match provider {
         Provider::Omp => {
             if value.get("type")?.as_str()? != "session" {
                 return None;
             }
-            value.get("id")?.as_str().map(str::to_string)
+            value.get("id")?.as_str()
         }
         Provider::Codex => {
             if value.get("type")?.as_str()? != "session_meta" {
                 return None;
             }
-            value.get("payload")?.get("id")?.as_str().map(str::to_string)
+            value.get("payload")?.get("id")?.as_str()
         }
     }
 }
@@ -125,6 +132,14 @@ pub(crate) fn session_args(
         ));
     }
     let header_span = header.span();
+    if crate::index_scope::guard_indexed_source(file.path()).is_err() {
+        return Ok(refused(
+            "header_source_unavailable",
+            "the indexed header source is unavailable or is a link/reparse point; no session shortcut is emitted",
+            json!({"id": &id, "header_span": span_label(header_span)}),
+        ));
+    }
+
     let raw = match store.span(header_span) {
         Ok(raw) => raw,
         Err(_) => {

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed `ase chain` to keep its existing parent-link match status while separately reporting whether an indexed OMP session is a verified root. Only a reopened header with the exact indexed id and no `parentSession` field is `verified_root`; null, empty, malformed, stale, path-derived and unsupported-provider cases do not establish a root.
+
+
 ## [0.11.0] - 2026-11-29
 
 ### Changed

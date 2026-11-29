@@ -197,6 +197,12 @@ fn verified_header(
         return (Some(header), None, false);
     };
     let span = event.span();
+    let Ok(file) = idx.file(session.file_id) else {
+        return (Some(header), None, false);
+    };
+    if crate::index_scope::guard_indexed_source(file.path()).is_err() {
+        return (Some(header), Some(span_label(span)), false);
+    }
     let verified = store
         .span(span)
         .map(|bytes| fnv64(&bytes) == event.hash())

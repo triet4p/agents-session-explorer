@@ -12,6 +12,7 @@ use crate::cli_output::outln;
 mod adapter;
 mod adapter_fixture;
 mod chain;
+mod chain_root;
 mod analytics;
 mod analytics_fixture;
 mod audit;

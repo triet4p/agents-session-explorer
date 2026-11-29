@@ -6,10 +6,13 @@
 //! input or writes membership. Claims stay advisory and keep their own states.
 
 use crate::adapter::chain_view;
+use crate::chain_root::root_verification;
 use crate::cli_option::{opt, positional};
 use crate::cli_output::emit;
 use crate::delegation_view::{delegation_inputs, session_relations};
 use crate::index::{check_generation_pin, index_path, require_publication};
+use crate::index_scope::guard_indexed_source;
+
 use crate::open::hash_bytes;
 use std::sync::Arc;
 use crate::session_nav::session_args;
@@ -26,8 +29,10 @@ use std::fs;
 const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generation G [--index FILE]\n\
      [--claims FILE] [--claim ID] [--json]\n\
      ase chain session <session:ID> [--index FILE] [--generation G] [--claims FILE] [--claim ID] [--json]\n\
-     (from-open re-verifies the pinned block before it offers any parent route;\n\
-     session inspects indexed header evidence only and verifies no search hit)\n\
+     (from-open re-verifies one pinned block but not session headers or the graph;\n\
+     session reopens its header and reports root_verification separately from link status)\n\
+     (verified_root needs an OMP header with the exact indexed id and no\n\
+     parentSession field; null, empty or malformed values are not roots)\n\
      (a parent flag array is emitted only for one linked, header-verified target;\n\
      every emitted command keeps the logical --index and pins --generation)\n\
      (--claims FILE is explicit and must come from the same generation; no source\n\
@@ -58,6 +63,9 @@ fn verify_block(
     }
     let ev = idx.event(event)?;
     let span = ev.span();
+    let file = idx.file(span.file)?;
+    guard_indexed_source(file.path())
+        .map_err(|_| err("chain: indexed source is unavailable or is a link/reparse point"))?;
     let raw = store.span(span)?;
     let span_ok = fnv64(&raw) == ev.hash();
     let block_ok = if is_tool_selector(selector) {
@@ -132,6 +140,7 @@ fn layer_unavailable() -> Value {
     })
 }
 
+
 /// Parent status from the same delegation view `resolve session:` uses. A
 /// route is emitted only for a linked, unique, header-verified target whose
 /// session locator is itself ready on this pinned publication.
@@ -186,7 +195,9 @@ fn parent_view(
         "evidence": relation["evidence"].clone(),
         "candidates": relation["candidates"].clone(),
         "ready": false
+
     });
+    parent["root_verification"] = root_verification(idx, store, session_idx)?;
     if !linked {
         parent["route_reason"] = json!(
             "the declaration has no unique indexed target on this snapshot; no parent flags are emitted"
@@ -631,6 +642,8 @@ pub fn run(args: &[String]) -> Result<()> {
         "guarantees": [
             "from-open re-verifies one event and selector from pinned raw bytes; no neighbouring event, DAG edge or parent header is verified by that reopen",
             "parent flags exist only for a unique linked target with both declaration and target headers verified in this generation",
+            "root verification is separate from link status and proves a root only from an OMP header with the exact indexed id and no parentSession field",
+
             "claim states are advisory and verbatim; no confidence, assignment, dispatch, work delta, motif or export membership is created",
             "claims evidence is replayed through the pinned index and raw store; sidecar-only evidence stays unavailable and unverified in this view"
         ]

@@ -6,6 +6,8 @@
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::outln;
 use crate::index::{check_generation_pin, load};
+use crate::index_scope::guard_indexed_source;
+
 use ase_core::{err, EventIdx, RawStore, Result, Role, SpanRef, NONE};
 use ase_ingest::util::fnv64;
 use ase_index::{FsRawStore, Index};
@@ -118,6 +120,9 @@ fn event_json(
         "freshness": freshness_json(idx, span.file)
     });
     if explain || content {
+        guard_indexed_source(f.path())
+            .map_err(|_| err("show: indexed source is unavailable or is a link/reparse point"))?;
+
         let bytes = store.span(span)?;
         let hash_ok = fnv64(&bytes) == e.hash();
         v["hash_verified"] = json!(hash_ok);

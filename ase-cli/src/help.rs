@@ -206,8 +206,10 @@ const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generati
      [--claims FILE] [--claim ID] [--json]\n\
      ase chain session <session:ID> [--index FILE] [--generation G]\n\
      [--claims FILE] [--claim ID] [--json]\n\
-     (from-open re-verifies one pinned block before it offers any parent route;\n\
-     session checks indexed header evidence only and verifies no search hit)\n\
+     (from-open re-verifies one pinned block but not session headers or the graph;\n\
+     session reopens its header and reports root_verification separately from link status)\n\
+     (verified_root needs an OMP header with the exact indexed id and no\n\
+     parentSession field; null, empty or malformed values are not roots)\n\
      (a parent flag array needs one linked, header-verified target and a ready\n\
      locator; --index and --generation stay pinned for the next open)\n\
      (--claims FILE is explicit and must share the generation; no --all scan,\n\
