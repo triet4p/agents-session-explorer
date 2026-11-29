@@ -2,13 +2,13 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
-## Sprint hiện tại
+## Sprint 15 đã phát hành
 
-**[Sprint 15 — Resolve project nhất quán và tool search ít tốn kém hơn](sprint-plans/sprint-15.md) — đang thực hiện.** Xử lý đầu ra resolve project bị lặp, tối ưu đường truy vấn và chi phí build/dung lượng lớp `contents`, điều tra truncate và parent chưa liên kết, rồi phát hành bản Windows x64 đã đối chiếu. Chỉ kiểm bằng fixture tổng hợp và máy build Windows; số đo của báo cáo trải nghiệm không phải ngưỡng nghiệm thu. Đích dự kiến `v0.11.0`, chốt theo thay đổi thực giao; chủ dự án đã cấp quyền commit, push, tag và phát hành cho sprint.
+**[Sprint 15 — Resolve project nhất quán và tool search ít tốn kém hơn](sprint-plans/sprint-15.md) — hoàn tất.** Bản phát hành mới nhất là [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), từ commit `75be8a753ed99a928f6f3cbfaba114ef3e70fb82`. Bản này sửa đường dẫn project bị nối lặp trong `resolve` và tối ưu truy vấn `search-tool`. Kiểm trên fixture tổng hợp và máy build Windows; số đo không đại diện cho corpus thực.
 
 - [x] Chốt phép đo tái lập, sửa resolve và kiểm cách hiểu truncate/parent.
-- [x] So sánh tối ưu tool search và build trước/sau, giữ hợp đồng, dữ liệu riêng tư và xác minh snapshot.
-- [ ] Đóng gói, kiểm đúng ứng viên, đối chiếu bản public và xác nhận worktree sạch trước khi đóng sprint.
+- [x] Đối chiếu tối ưu `search-tool`; đo và phân tích chi phí build/dung lượng `contents`. Theo tiêu chí T6 đã được chủ dự án duyệt, không giao thay đổi tối ưu build/dung lượng chưa chứng minh lợi ích.
+- [x] Đóng gói Windows x64, [review T8 PASS](../artifacts/sprint-15/ASE-S15-T8/review-c1-r1.md) và [đối chiếu T9](../artifacts/sprint-15/ASE-S15-T9/summary-a1.md) xác nhận tag và bytes của cả hai asset tải lại. Worktree sạch tại mốc phát hành; cập nhật plan sẽ nằm trong commit tài liệu riêng sau release, không đổi tag.
 
 ## Sprint 14 đã phát hành
 
