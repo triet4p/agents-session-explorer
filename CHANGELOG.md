@@ -2,20 +2,25 @@
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-02
+
 ### Added
 
 - Added opt-in `ase analytics tree --view scope-aware` with a separate `session-tree-analytics-v2` report that distinguishes intentional scope exclusions and components excluded by the pinned candidate graph from unresolved edges; the default v1 report, other analytics output and index format remain unchanged.
-
-- Added opt-in `ase analytics project --summary` with a separate, bounded `project-analytics-summary-v1` view for recent sessions, nominal stored cost, supported failures and observed task labels. Ready locators retain the logical index and exact generation; the default project report is unchanged and the summary omits source paths and session text.
+- Added opt-in `ase analytics project --summary` with a separate, bounded, `project-analytics-summary-v1` view for recent sessions, nominal stored cost, supported failures and observed task labels. Ready locators retain the logical index and exact generation; the default project report is unchanged and the summary omits source paths and session text.
 - Added opt-in `ase show --content --max-content-chars N` to limit each verified content prefix by Unicode scalar values while leaving metadata-only defaults and unbounded `--content` unchanged.
-
 - Added opt-in `--skip-stale-files --batch-report` to `ase work project` and `ase analytics project`; only typed indexed snapshot mismatches are skipped atomically per file. Partial coverage, including zero accepted files, exits `3`; reopenable batch reports retain the saved pin, scope and skipped-file status while defaults remain fail-closed.
-
-
 
 ### Changed
 
 - Reduced raw reads for opt-in `ase analytics tree --view scope-aware`: pinned metadata narrows header checks to candidate edges and full-journal projection to the root plus descendants with verified edges; unresolved candidates remain conservative and the default v1 report is unchanged.
+- Updated the workspace and crate versions to `0.13.0`; the index format, field policy, CLI flags and exit codes outside the documented opt-in features remain unchanged.
+
+### Notes
+
+- Indexes from `v0.12.0` and earlier remain readable; the index schema/version is unchanged, and no migration or automatic reindex is performed.
+- This is a release candidate record only. `v0.13.0` has not been published; the release page is authoritative for publication state.
+- The existing Windows x64 binary is unsigned; verify SHA-256 before extraction and running. A hash match proves byte equality with the published reference, not who produced it. The `v0.13.0` binary, runtime and signature state have not yet been assessed.
 
 ## [0.12.0] - 2026-11-29
 

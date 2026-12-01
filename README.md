@@ -15,7 +15,8 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Latest release: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0). Download the versioned archive and checksum from the release page and verify before running.
+* Latest published release: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0). Download the versioned archive and checksum from the release page and verify before running.
+* The `v0.13.0` source candidate is being prepared; it has not been published and no `v0.13.0` archive or checksum is available yet.
 * Earlier published releases: [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
 
 | Asset | Contents |
@@ -29,6 +30,12 @@ archive before extraction instead of inferring trust from a link. The earlier
 `v0.10.1`, `v0.10.0` and `v0.7.0` archives remain on their own release pages;
 `v0.7.0` predates the project `LICENSE` and the `--text` modes.
 
+The `v0.13.0` source candidate keeps the existing index schema and version;
+indexes from `v0.12.0` and earlier remain readable without migration or
+automatic reindexing. The runtime and unsigned-status statements below describe
+the published `v0.12.0` binary only; no `v0.13.0` binary has been built or
+assessed yet.
+
 Requirements:
 
 - Windows 10 or 11, x64. This is the tested platform boundary; Windows Server,
@@ -39,10 +46,11 @@ Requirements:
 - No Rust, Cargo, Git, Visual Studio, Windows SDK or source checkout is needed to
   run the binary.
 
-**The binary is unsigned.** Windows SmartScreen may warn on first run. If it does,
-do not disable or bypass the protection; verify the SHA-256 first, and decide for
-yourself whether your policy allows an unsigned build. A hash match proves only that
-the bytes equal the published reference, not who produced them.
+**The published `v0.12.0` binary is unsigned.** Windows SmartScreen may warn on
+first run. If it does, do not disable or bypass the protection; verify the
+SHA-256 first, and decide for yourself whether your policy allows an unsigned
+build. A hash match proves only that the bytes equal the published reference,
+not who produced them.
 
 ### Verify, extract and run
 
@@ -529,7 +537,7 @@ Requirements:
 - Git, to fetch tagged source when the tag exists; otherwise build from this source snapshot.
 
 ```bash
-git clone --branch v0.12.0 https://github.com/triet4p/agents-session-explorer.git
+git clone https://github.com/triet4p/agents-session-explorer.git
 cd agents-session-explorer
 cargo build --release --locked --target x86_64-pc-windows-msvc
 # Windows output: target\x86_64-pc-windows-msvc\release\ase.exe
