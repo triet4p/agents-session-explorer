@@ -2,6 +2,16 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
+## Sprint 17 dự kiến
+
+**[Sprint 17 — Tổng quan dự án gọn và đọc bằng chứng có kiểm soát](sprint-plans/sprint-17.md) — chưa bắt đầu.** Hai báo cáo `v0.12.0` định hướng nhu cầu. `v0.13.0` là bản phát hành mục tiêu dự kiến, không phải cam kết hay quyền phát hành. Nghiệm thu chỉ trên fixture tổng hợp nhỏ và máy build Windows; không chạy lại corpus, không đặt gate hiệu năng định lượng.
+
+- [ ] Giao tổng quan recent/cost/failed/labels có đường mở lại bằng chứng, không in nội dung hay suy tiêu đề/task.
+- [ ] Tối ưu `analytics tree`; tách lọc phạm vi khỏi thiếu bằng chứng, giữ các cạnh liên quan chưa xác minh hiển thị.
+- [ ] Thêm giới hạn Unicode opt-in cho `show --content`, báo khi cắt và mở lại đầy đủ theo pin.
+- [ ] Thêm xử lý partial opt-in cho `work project` và `analytics project`: nhận hoặc bỏ trọn từng file, báo coverage/lý do, giữ mặc định fail-closed.
+- [ ] Review, đóng gói và đối chiếu asset Windows x64; chỉ thực thi sau khi hỏi quyền định tuyến role và quyền commit/push/tag/phát hành tương ứng. Xác minh worktree sạch sau release và đồng bộ tài liệu.
+
 ## Sprint 16 đã phát hành
 
 **[Sprint 16 — Cha phiên có bằng chứng và chi phí cây phiên](sprint-plans/sprint-16.md) — hoàn tất.** [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0) phát hành từ commit `20781e4ddfc3f8dcf68c625e33b520b796bafb12`, trên bằng chứng fixture tổng hợp và máy build Windows.
