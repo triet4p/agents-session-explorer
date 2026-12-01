@@ -7,6 +7,7 @@
 - Added opt-in `ase analytics tree --view scope-aware` with a separate `session-tree-analytics-v2` report that distinguishes intentional scope exclusions and components excluded by the pinned candidate graph from unresolved edges; the default v1 report, other analytics output and index format remain unchanged.
 
 - Added opt-in `ase analytics project --summary` with a separate, bounded `project-analytics-summary-v1` view for recent sessions, nominal stored cost, supported failures and observed task labels. Ready locators retain the logical index and exact generation; the default project report is unchanged and the summary omits source paths and session text.
+- Added opt-in `ase show --content --max-content-chars N` to limit each verified content prefix by Unicode scalar values while leaving metadata-only defaults and unbounded `--content` unchanged.
 
 
 ### Changed

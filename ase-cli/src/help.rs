@@ -41,7 +41,7 @@ const CHILDREN: &[(&[&str], &[&str])] = &[
 /// not a help request; it must reach the command's own validation.
 const VALUE_FLAGS: &[&str] = &[
     "--layer", "--tool-layer", "--omp-root", "--codex-root", "--index", "--sample", "--n",
-    "--seed", "--top-k", "--event", "--selector", "--generation", "--hash",
+    "--seed", "--top-k", "--event", "--selector", "--generation", "--hash", "--max-content-chars",
     "--source", "--probe", "--out", "--project", "--role", "--ordinal", "--tau",
     "--k-min", "--k-max", "--max-gap", "--band", "--max-substitutions",
     "--null-permutations", "--min-tasks", "--address", "--addresses",
@@ -143,10 +143,11 @@ const VERIFY_USAGE: &str = "ase verify [--all | --sample N] [--index FILE] [--js
      ase verify <BUNDLE-DIR> [--local-map FILE] [--verdicts FILE] [--json]\n\
      (all/sample re-read pinned spans; a positional directory reopens an evidence bundle)";
 const SHOW_USAGE: &str = "ase show <span:F:OFF:LEN|session:ID|file:N> [--role ROLE] [--ordinal A:B]\n\
-     [--explain] [--content] [--generation G] [--limit N] [--json]\n\
-     (--ordinal A:B is an inclusive 0-based file-ordinal range, not a provider ordinal;\n\
-     --limit caps results after selection; --generation G pins the active publication;\n\
-     a stale locator exits 4)";
+     [--explain] [--content] [--max-content-chars N] [--generation G] [--limit N] [--json]\n\
+     (--max-content-chars requires --content and accepts a non-negative integer;\n\
+     it limits each content value by Unicode scalar values after full-span verification;\n\
+     without the option, content and metadata-only defaults are unchanged;\n\
+     --generation G pins the active publication; a stale locator exits 4)";
 const RESOLVE_USAGE: &str =
     "ase resolve <session:ID|span:F:L:LEN|task:TOKEN> [--filename-candidates] [--explain] [--generation G] [--json]\n\
      (--filename-candidates is session-only and reports indexed OMP basename candidates without linking them;\n\

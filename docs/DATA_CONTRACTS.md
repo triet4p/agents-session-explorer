@@ -28,6 +28,17 @@ Trang này định nghĩa **đơn vị tham chiếu và điều kiện để tin
 
 **Đã có (CLI).** Hit `ase search` và `ase search-tool` mang `file_ordinal` 0-based theo dòng giữ lại trong tệp, khác event index toàn cục, offset, thứ tự session và `ordinal` do provider ghi; `verification` là `unverified_index_coordinate` cho tới khi `open` kiểm. `ase open` báo cùng `file_ordinal` cho cả selector prose lẫn tool. Với `--show-args`, một hit đã verify nhận mảng cờ `show` ghim `--index`/`--generation` và `--ordinal A:B` (đóng hai đầu), bị chặn bởi ranh giới tệp và đoạn liên tục của session chứa hit; target `session:ID` chỉ phát khi header khai báo, khớp byte và duy nhất, nếu không thì target `file:N` kèm lý do. Hit chưa verify không nhận lệnh nào. Việc verify một event/selector không xác minh các event lân cận trong cửa sổ hay cả DAG.
 
+**Đã có (CLI).** `ase show --content --max-content-chars N` là opt-in: mặc
+định `show` chỉ xuất metadata, còn `--content` không kèm giới hạn giữ nguyên
+view toàn bộ như trước. Giới hạn áp dụng riêng cho chuỗi `content` của từng
+event sau khi đọc và xác minh toàn span đã index; đơn vị là Unicode scalar
+value (không phải byte hay grapheme), tính trước khi JSON escape. `N` là số
+nguyên không âm và cần có `--content`. Chỉ event bị cắt mới có
+`content_truncation`, gồm `truncated`, độ dài gốc/hiện theo scalar value và
+`unit=unicode_scalar_values`. Mở lại `span` với cùng `--index` logic và
+`--generation` chính xác để lấy event đầy đủ; prefix không phải bằng chứng.
+Hash byte sai hoặc generation sai sẽ không trả nội dung.
+
 
 **Đã có (CLI).** `ase open --chain-args` chỉ phát mảng cờ `ase chain from-open` sau khi event/selector được mở lại và khớp span/digest trên generation đã ghim. `chain` kiểm lại chính event/selector đó rồi dùng rule ủy quyền đã phiên bản hóa để báo trạng thái cha, lý do và bằng chứng header mở lại; mảng cờ đi cha chỉ tồn tại khi có đúng một đích `linked`, declaration cùng header đích còn khớp byte và locator session sẵn sàng. Mọi cờ phát ra giữ `--index` logic và `--generation`, nên lần mở tiếp theo vẫn dính generation đó; pin cũ báo `generation_mismatch` (exit `4`) trước khi đọc raw. `parent.status`/`parent.kind` tiếp tục thể hiện match cũ; `parent.root_verification` báo riêng `verified_root`, `declared_parent`, `unverified` hoặc `unsupported`. `verified_root` chỉ dành cho header `session` OMP mở lại khớp checksum, id tường minh của đúng session và không có field `parentSession`; declaration là chuỗi không rỗng luôn là `declared_parent`, kể cả đích absent/ngoài scope, ambiguous, self hoặc dạng không hỗ trợ. `null`, chuỗi rỗng, sai kiểu, thiếu/path-derived id, header thiếu/hỏng/stale/unreadable và provider không hỗ trợ schema không xác minh được gốc. `from-open` không verify cả header hay graph; đổi schema/version chỉ mục không cần thiết.
 

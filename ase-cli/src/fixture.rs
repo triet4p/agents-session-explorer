@@ -97,7 +97,8 @@ const TOOL_OMP: &str = r#"{"type":"session","version":3,"id":"tool-session-omp",
 {"type":"message","id":"tool-e2","parentId":"tool-e1","timestamp":"2026-03-04T05:06:09.000Z","message":{"role":"toolResult","toolCallId":"shared-call-id","toolName":"Shell.Run","isError":true,"content":[{"type":"text","text":"SYNTHETIC ERROR ALPHA"},{"type":"text","text":"SYNTHETIC ERROR BETA"}]}}
 {"type":"message","id":"tool-e3","parentId":"tool-e2","timestamp":"2026-03-04T05:06:10.000Z","message":{"role":"toolResult","toolCallId":"shared-call-id","content":[{"type":"text","text":"SYNTHETIC_TOOL_OUTPUT_CANARY"}]}}
 {"type":"message","id":"tool-e4","parentId":"tool-e3","timestamp":"2026-03-04T05:06:11.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"tool-call-bad","name":123,"args":{"path":42}}]}}
-{"type":"message","id":"tool-e5","parentId":"tool-e4","timestamp":"2026-03-04T05:06:12.000Z","message":{"role":"user","content":[{"type":"text","text":"SYNTHETIC PROSE TOKEN"}]}}
+{"type":"message","id":"tool-e6","parentId":"tool-e5","timestamp":"2026-03-04T05:06:13.000Z","message":{"role":"user","content":[{"type":"text","text":"ASCII Tiếng Việt é 😀 quotes \" slash \\\\ newline \\n"}]}}
+{"type":"message","id":"tool-e7","parentId":"tool-e6","timestamp":"2026-03-04T05:06:14.000Z","message":{"role":"user","content":[{"type":"text","text":"S"}]}}
 "#;
 
 const TOOL_OMP_OTHER: &str = r#"{"type":"session","version":3,"id":"tool-session-omp-other","timestamp":"2026-03-04T06:06:07.000Z","cwd":"C:\\SYNTHETIC\\tool-other","title":"synthetic"}
@@ -137,7 +138,12 @@ pub fn run_tool(args: &[String]) -> Result<()> {
         .map_err(|e| err(format!("write fixture: {e}")))?;
     std::fs::write(codex.join("tool-codex-other.jsonl"), TOOL_CODEX_OTHER)
         .map_err(|e| err(format!("write fixture: {e}")))?;
-    let compressed = zstd::stream::encode_all(codex_text.as_bytes(), 3)
+    let compressed_text = codex_text.replacen(
+        "\"id\":\"tool-session-codex\"",
+        "\"id\":\"tool-session-codex-compressed\"",
+        1,
+    );
+    let compressed = zstd::stream::encode_all(compressed_text.as_bytes(), 3)
         .map_err(|e| err(format!("zstd fixture: {e}")))?;
     std::fs::write(codex.join("tool-codex.jsonl.zst"), compressed)
         .map_err(|e| err(format!("write fixture: {e}")))?;

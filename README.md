@@ -211,6 +211,32 @@ same open, then add `--content` explicitly. Default JSON output and the
 `open_args.flags` splat above are unchanged. Transcripts, shell queries, metadata and
 the derived index stay local data — do not copy them into an evidence dossier.
 
+### Bounded `show` content
+
+`ase show` remains metadata-only by default. Add `--content` to reveal indexed
+event bytes after the entire span checksum matches; then add
+`--max-content-chars N` to limit each event's displayed prefix by Unicode scalar
+values (not bytes, graphemes, tokens, JSON-escaped length or total stdout).
+`N` is a non-negative integer, including `0`, and the option requires
+`--content`. A truncated event's `content_truncation` reports original and
+shown scalar counts; untruncated events have no truncation marker. Invalid,
+repeated or missing values are usage errors. The default and `--content`
+without this option keep their previous output. Reopen a preview's `span` with
+the same `--index` and `--generation` (and any applicable selector) to verify
+and read the full event; a stale byte checksum or generation pin does not
+reveal content. The preview is not verification evidence and its bounded prefix
+does not establish that the whole event is fresh.
+
+```powershell
+$preview = & $ase show "session:$sessionId" --content --max-content-chars 120 `
+    --index $index --generation $generation --json | ConvertFrom-Json
+$event = $preview.events[0]
+& $ase show $event.span --content --index $index --generation $generation --json
+```
+
+The second command reopens the exact full span against the same pinned
+publication; use the intended event's `span` if the session returns several.
+
 ### Piping output
 
 A consumer that stops reading, such as `ase search 'TERM' --index $index --text |

@@ -3,7 +3,7 @@
 //! Span parsing, freshness checks and event rendering are shared with the
 //! metadata audits; `show` renders one session or span target.
 
-use crate::cli_option::{has, opt, positional};
+use crate::cli_option::{has, opt, positional, values};
 use crate::cli_output::outln;
 use crate::index::{check_generation_pin, load};
 use crate::index_scope::guard_indexed_source;
@@ -86,12 +86,39 @@ pub(crate) fn freshness_json(idx: &Index, file: u32) -> Value {
     })
 }
 
+fn set_content(v: &mut Value, bytes: &[u8], max_chars: Option<usize>) {
+    let text = String::from_utf8_lossy(bytes);
+    if let Some(max_chars) = max_chars {
+        let mut chars = text.chars();
+        let mut shown = String::new();
+        let mut shown_count = 0;
+        for ch in chars.by_ref().take(max_chars) {
+            shown.push(ch);
+            shown_count += 1;
+        }
+        v["content"] = json!(shown);
+        if chars.next().is_some() {
+            let scalar_count = shown_count + 1 + chars.count();
+            v["content_truncation"] = json!({
+                "truncated": true,
+                "original_chars": scalar_count,
+                "shown_chars": shown_count,
+                "unit": "unicode_scalar_values"
+            });
+        }
+    } else {
+        v["content"] = json!(text.to_string());
+    }
+}
+
+
 fn event_json(
     idx: &Index,
     store: &FsRawStore,
     ev_idx: EventIdx,
     explain: bool,
     content: bool,
+    max_content_chars: Option<usize>,
 ) -> Result<Value> {
     let e = idx.event(ev_idx)?;
     let span = e.span();
@@ -126,6 +153,9 @@ fn event_json(
         let bytes = store.span(span)?;
         let hash_ok = fnv64(&bytes) == e.hash();
         v["hash_verified"] = json!(hash_ok);
+        if content && !hash_ok {
+            return Err(err("show: indexed source bytes do not match the indexed event"));
+        }
         if explain {
             v["explain"] = json!([
                 format!("binary search over file {} event range [{}, {}) using source offset {}",
@@ -136,7 +166,7 @@ fn event_json(
             ]);
         }
         if content {
-            v["content"] = json!(String::from_utf8_lossy(&bytes).to_string());
+            set_content(&mut v, &bytes, max_content_chars);
         }
     }
     Ok(v)
@@ -144,10 +174,31 @@ fn event_json(
 
 pub fn run(args: &[String]) -> Result<()> {
     let target = positional(args).ok_or_else(|| err("show needs a target"))?;
-    check_generation_pin(args, "show")?;
-    let (idx, store) = load(args)?;
     let explain = has(args, "--explain");
     let content = has(args, "--content");
+    let limits = values(args, "--max-content-chars")?;
+    if args
+        .iter()
+        .any(|arg| arg.starts_with("--max-content-chars="))
+    {
+        return Err(err("--max-content-chars expects a separate value"));
+    }
+    if limits.len() > 1 {
+        return Err(err("--max-content-chars may be specified only once"));
+    }
+    let max_content_chars = limits
+        .first()
+        .map(|value| {
+            value
+                .parse::<usize>()
+                .map_err(|_| err("--max-content-chars needs a non-negative integer"))
+        })
+        .transpose()?;
+    if max_content_chars.is_some() && !content {
+        return Err(err("--max-content-chars requires --content"));
+    }
+    check_generation_pin(args, "show")?;
+    let (idx, store) = load(args)?;
     let role_filter = opt(args, "--role").and_then(|s| Role::from_label(&s));
     let ordinal = parse_range(opt(args, "--ordinal"));
     let limit: usize = opt(args, "--limit").and_then(|s| s.parse().ok()).unwrap_or(50);
@@ -209,7 +260,7 @@ pub fn run(args: &[String]) -> Result<()> {
 
     let mut events = Vec::new();
     for e in &found {
-        events.push(event_json(&idx, &store, *e, explain, content)?);
+        events.push(event_json(&idx, &store, *e, explain, content, max_content_chars)?);
     }
     let v = json!({
         "command": "show",
@@ -242,7 +293,16 @@ pub fn run(args: &[String]) -> Result<()> {
                 }
             }
             if content {
-                outln!("    content: {}", e["content"].as_str().unwrap_or(""));
+                if let Some(truncation) = e.get("content_truncation") {
+                    outln!(
+                        "    content (truncated: {} of {} Unicode scalar values): {}",
+                        truncation["shown_chars"],
+                        truncation["original_chars"],
+                        e["content"].as_str().unwrap_or("")
+                    );
+                } else {
+                    outln!("    content: {}", e["content"].as_str().unwrap_or(""));
+                }
             }
         }
         outln!("show: {} event(s), truncated={}", found.len(), truncated);

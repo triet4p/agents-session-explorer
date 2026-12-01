@@ -368,3 +368,286 @@ fn tool_layer_modes_reopen_and_refuse_stale_or_unverified_material() {
     ]));
     assert_eq!(missing.status.code(), Some(2));
 }
+
+#[test]
+fn show_content_limit_counts_unicode_scalars_and_reopens_verified_span() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = workspace.join(".tmp").join("show-content-acceptance");
+    if root.exists() {
+        fs::remove_dir_all(&root).unwrap();
+    }
+    fs::create_dir_all(&root).unwrap();
+    let cli = Cli {
+        exe: PathBuf::from(env!("CARGO_BIN_EXE_ase")),
+        cwd: root.clone(),
+    };
+    let fixture = root.join("fixture");
+    let generated = cli.run(&args(&["fixture-tool", "--out", fixture.to_str().unwrap()]));
+    assert!(generated.status.success());
+    let omp = fixture.join("omp");
+    let codex = fixture.join("codex");
+    let index = root.join("index dir").join("content.ase.index");
+
+    let help = cli.run(&args(&["show", "--help"]));
+    assert!(help.status.success());
+    assert!(text(&help).contains("--max-content-chars N"));
+
+    let report_output = cli.run(&index_args("contents", &index, &omp, &codex));
+    assert!(report_output.status.success());
+    let report = json(&report_output);
+    let generation = report["publication"]["generation"].as_str().unwrap();
+
+    let mut base = vec![
+        "show".to_string(),
+        "session:tool-session-omp".to_string(),
+        "--index".to_string(),
+        index.to_string_lossy().into_owned(),
+        "--generation".to_string(),
+        generation.to_string(),
+        "--json".to_string(),
+    ];
+    let metadata_output = cli.run(&base);
+    assert!(metadata_output.status.success());
+    let metadata = json(&metadata_output);
+    assert!(metadata["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|event| event.get("content").is_none()));
+
+    let mut text_args = base.clone();
+    text_args.retain(|arg| arg != "--json");
+    let metadata_text = cli.run(&text_args);
+    assert!(metadata_text.status.success());
+    assert!(!text(&metadata_text).contains("content:"));
+
+    base.push("--content".to_string());
+    let full_output = cli.run(&base);
+    assert!(full_output.status.success());
+    assert!(std::str::from_utf8(&full_output.stdout).is_ok());
+    let full = json(&full_output);
+    let full_events = full["events"].as_array().unwrap();
+    assert!(full_events
+        .iter()
+        .all(|event| event.get("content_truncation").is_none()));
+    let unicode = full_events
+        .iter()
+        .find(|event| {
+            event["content"]
+                .as_str()
+                .unwrap()
+                .contains("ASCII Tiếng Việt é 😀")
+        })
+        .unwrap();
+    let full_text = unicode["content"].as_str().unwrap();
+    let full_len = full_text.chars().count();
+    assert!(full_text.contains("\\\""));
+    assert!(full_text.contains("\\\\"));
+    assert!(full_text.contains("\\n"));
+
+    let combining_start = full_text.find("e\u{301}").unwrap();
+    let combining_chars = full_text[..combining_start].chars().count();
+    let emoji_start = full_text.find("😀").unwrap();
+    let emoji_chars = full_text[..emoji_start].chars().count();
+    let escaped_quote_start = full_text.find("\\\"").unwrap();
+    let escaped_quote_chars = full_text[..escaped_quote_start].chars().count();
+    let limits = [
+        0,
+        1,
+        full_len - 1,
+        full_len,
+        full_len + 1,
+        combining_chars,
+        combining_chars + 1,
+        combining_chars + 2,
+        emoji_chars,
+        emoji_chars + 1,
+        escaped_quote_chars + 1,
+        escaped_quote_chars + 2,
+    ];
+    for limit in limits {
+        let mut bounded_args = base.clone();
+        bounded_args.extend(args(&["--max-content-chars", &limit.to_string()]));
+        let bounded_output = cli.run(&bounded_args);
+        assert!(
+            bounded_output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&bounded_output.stderr)
+        );
+        assert!(std::str::from_utf8(&bounded_output.stdout).is_ok());
+        let bounded = json(&bounded_output);
+        let bounded_events = bounded["events"].as_array().unwrap();
+        assert_eq!(bounded_events.len(), full_events.len());
+        for (full_event, bounded_event) in full_events.iter().zip(bounded_events) {
+            assert_eq!(full_event["event"], bounded_event["event"]);
+            let full_content = full_event["content"].as_str().unwrap();
+            let shown = bounded_event["content"].as_str().unwrap();
+            let original_chars = full_content.chars().count();
+            assert_eq!(
+                shown,
+                full_content.chars().take(limit).collect::<String>()
+            );
+            if original_chars > limit {
+                let truncation = bounded_event.get("content_truncation").unwrap();
+                assert_eq!(truncation["truncated"], true);
+                assert_eq!(truncation["original_chars"], original_chars);
+                assert_eq!(truncation["shown_chars"], limit);
+                assert_eq!(truncation["unit"], "unicode_scalar_values");
+            } else {
+                assert!(bounded_event.get("content_truncation").is_none());
+            }
+        }
+    }
+
+    let codex_args = args(&[
+        "show",
+        "session:tool-session-codex",
+        "--index",
+        index.to_str().unwrap(),
+        "--generation",
+        generation,
+        "--json",
+        "--content",
+    ]);
+    let codex_full_output = cli.run(&codex_args);
+    assert!(
+        codex_full_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&codex_full_output.stderr)
+    );
+    let codex_full = json(&codex_full_output);
+    let codex_events = codex_full["events"].as_array().unwrap();
+    let long_event = codex_events
+        .iter()
+        .find(|event| {
+            event["content"]
+                .as_str()
+                .unwrap()
+                .contains("LLLLLLLL")
+        })
+        .unwrap();
+    let long_content = long_event["content"].as_str().unwrap();
+    assert!(long_content.chars().count() > 9000);
+    let short_event = codex_events
+        .iter()
+        .find(|event| {
+            event["content"]
+                .as_str()
+                .unwrap()
+                .contains("SYNTHETIC CODEX OUTPUT")
+        })
+        .unwrap();
+    let mut codex_bounded_args = codex_args.clone();
+    codex_bounded_args.extend(args(&["--max-content-chars", "12"]));
+    let codex_bounded = json(&cli.run(&codex_bounded_args));
+    let bounded_events = codex_bounded["events"].as_array().unwrap();
+    let bounded_long = bounded_events
+        .iter()
+        .find(|event| event["event"] == long_event["event"])
+        .unwrap();
+    assert_eq!(
+        bounded_long["content"],
+        long_content.chars().take(12).collect::<String>()
+    );
+    assert_eq!(
+        bounded_long["content_truncation"]["original_chars"],
+        long_content.chars().count()
+    );
+    assert_eq!(bounded_long["content_truncation"]["shown_chars"], 12);
+    let bounded_short = bounded_events
+        .iter()
+        .find(|event| event["event"] == short_event["event"])
+        .unwrap();
+    assert_eq!(
+        bounded_short["content"],
+        short_event["content"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .take(12)
+            .collect::<String>()
+    );
+
+    let mut bad_args = base.clone();
+    bad_args.pop();
+    bad_args.extend(args(&["--max-content-chars", "4"]));
+    assert_eq!(cli.run(&bad_args).status.code(), Some(2));
+    for invalid in ["four", "-1", "184467440737095516160"] {
+        let mut invalid_args = base.clone();
+        invalid_args.extend(args(&["--max-content-chars", invalid]));
+        assert_eq!(cli.run(&invalid_args).status.code(), Some(2));
+    }
+    let mut repeated = base.clone();
+    repeated.extend(args(&["--max-content-chars", "1", "--max-content-chars", "2"]));
+    assert_eq!(cli.run(&repeated).status.code(), Some(2));
+    let mut missing = base.clone();
+    missing.push("--max-content-chars".to_string());
+    assert_eq!(cli.run(&missing).status.code(), Some(2));
+    let mut equals_value = base.clone();
+    equals_value.push("--max-content-chars=4".to_string());
+    assert_eq!(cli.run(&equals_value).status.code(), Some(2));
+
+    let span = unicode["span"].as_str().unwrap();
+    let reopened = cli.run(&[
+        args(&["show", span, "--content", "--json"]),
+        args(&["--index", index.to_str().unwrap(), "--generation", generation]),
+    ]
+    .concat());
+    assert!(reopened.status.success());
+    let reopened = json(&reopened);
+    let reopened_event = reopened["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| event["event"] == unicode["event"])
+        .unwrap();
+    assert_eq!(reopened_event["content"], unicode["content"]);
+    assert_eq!(reopened_event["hash_verified"], true);
+
+    let raw = omp.join("tool-omp.jsonl");
+    let original = fs::read_to_string(&raw).unwrap();
+    fs::write(&raw, original.replace("ASCII Tiếng Việt", "EDITED Tiếng Việt")).unwrap();
+    let stale = cli.run(&[
+        args(&[
+            "show",
+            span,
+            "--content",
+            "--max-content-chars",
+            "5",
+            "--json",
+        ]),
+        args(&[
+            "--index",
+            index.to_str().unwrap(),
+            "--generation",
+            generation,
+        ]),
+    ]
+    .concat());
+    assert!(!stale.status.success());
+    assert!(stale.stdout.is_empty());
+
+    let republished = json(&cli.run(&index_args("metadata", &index, &omp, &codex)));
+    assert_ne!(republished["publication"]["generation"], generation);
+    let stale_pin = cli.run(&[
+        args(&[
+            "show",
+            span,
+            "--content",
+            "--max-content-chars",
+            "5",
+            "--json",
+        ]),
+        args(&[
+            "--index",
+            index.to_str().unwrap(),
+            "--generation",
+            generation,
+        ]),
+    ]
+    .concat());
+    assert_eq!(stale_pin.status.code(), Some(4));
+    assert!(text(&stale_pin).contains("generation_mismatch"));
+    assert!(!text(&stale_pin).contains("ASCII"));
+    assert!(!String::from_utf8_lossy(&stale_pin.stderr).contains("ASCII"));
+}
