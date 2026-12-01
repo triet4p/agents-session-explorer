@@ -55,6 +55,7 @@ mod index;
 mod index_scope;
 mod join;
 mod journal_projection;
+mod project_batch;
 mod judge;
 mod llm;
 mod llm_smoke;

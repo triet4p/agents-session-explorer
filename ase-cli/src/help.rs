@@ -45,7 +45,7 @@ const VALUE_FLAGS: &[&str] = &[
     "--source", "--probe", "--out", "--project", "--role", "--ordinal", "--tau",
     "--k-min", "--k-max", "--max-gap", "--band", "--max-substitutions",
     "--null-permutations", "--min-tasks", "--address", "--addresses",
-    "--local-map", "--verdicts", "--bundle", "--store", "--catalog", "--limit",
+    "--local-map", "--verdicts", "--bundle", "--store", "--catalog", "--limit", "--batch-report",
     "--parents", "--session", "--file",
     "--reopen", "--claim", "--claims", "--start", "--end", "--leaf", "--before", "--after",
     "--task", "--reference", "--report", "--scope", "--only-ordinal",

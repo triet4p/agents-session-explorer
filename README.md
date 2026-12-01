@@ -702,6 +702,54 @@ $summary.subagent_labels.items
 These fixtures are synthetic. A `navigation.flags` array is a command tail for
 `ase`; pass it unchanged to retain the logical index and exact generation.
 
+
+## Live indexed project batches (opt-in)
+
+`ase work project` and `ase analytics project` remain fail-closed by default.
+For a deliberately partial view, pass `--skip-stale-files` with
+`--batch-report REPORT.json`. The batch report is required: it records the exact index pin,
+source scope, selected file set, per-file disposition and accepted projections
+needed for reopen. Only an indexed size, event-span or digest/count mismatch
+can be skipped; modification time is not used. I/O, access, path/isolation,
+index, layout, parser/schema and internal errors still fail the command.
+
+Projection and aggregation are atomic per file. Coverage counts the files
+selected after the pinned scope and project filters as eligible, accepted or
+skipped. Any skipped file makes the status `partial` and exit code `3`, even if
+no file was accepted; totals then describe only the accepted files, never a
+verified zero for the whole project. New files outside the index are not
+considered. The default output and exit behavior is unchanged.
+
+Reopen the saved artifact with the matching command:
+
+```powershell
+$fixture = Join-Path ".\\.tmp" "project batch fixture"
+ase fixture-analytics --out $fixture
+$index = Join-Path $fixture "published index.ase"
+$journal = Join-Path $fixture "omp/p-parallel/parallel.jsonl"
+$publish = ase index --layer all --omp-root (Join-Path $fixture "omp") `
+  --index $index --json | ConvertFrom-Json
+[IO.File]::AppendAllText($journal, "`n")
+$workBatch = Join-Path $fixture "work-batch.json"
+$analyticsBatch = Join-Path $fixture "analytics-batch.json"
+ase work project --index $index --generation $publish.publication.generation `
+  --skip-stale-files --batch-report $workBatch
+ase analytics project --index $index --generation $publish.publication.generation `
+  --skip-stale-files --batch-report $analyticsBatch
+ase work reopen $workBatch
+ase analytics reopen $analyticsBatch
+```
+
+Both reopen commands revalidate only accepted files on the original index,
+generation, scope and selected file set; skipped files remain skipped and are
+not reread. A changed accepted file yields `reopen_status=stale`; a partial
+source report remains partial and exits `3`. Generation mismatch exits `4`
+before raw reads. The batch artifact digest detects accidental report changes;
+it is not an authenticity signature. All inputs in this example are synthetic.
+
+See the [project-batch contract](docs/DATA_CONTRACTS.md#project-batches) for
+status, coverage, error classification and reopen details.
+
 ## Session-tree analytics (opt-in)
 
 `ase analytics tree` takes one already-reopened session id from a hit or a

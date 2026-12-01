@@ -476,7 +476,7 @@ fn project_summary_reports_empty_limits_and_refuses_stale_pins() {
 }
 
 #[test]
-fn project_summary_withholds_stale_label_locators() {
+fn project_summary_fails_closed_on_stale_indexed_journal() {
     let fixture = Fixture::new();
     let index = fixture.path("analytics summary.ase.index");
     fixture.publish(&index);
@@ -489,15 +489,28 @@ fn project_summary_withholds_stale_label_locators() {
         &[Turn { cost: Some(1.25), stop: "error", timestamp_ms: Some(START_MS) }],
         &["stale-labelx", "repeat-label", "ambiguous-label"],
     );
-    let summary = fixture.summary(&index, "20", START, END);
-    let stale_label = summary["subagent_labels"]["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|item| item["label"] == "stale-labelx")
-        .expect("stale observed label");
-    assert_eq!(stale_label["status"], "stale");
-    assert_eq!(stale_label["navigation"]["status"], "refused");
-    assert!(stale_label["navigation"].get("flags").is_none());
-    assert!(!summary.to_string().contains(CANARY));
+    let args = fixture.analytics_args(
+        &index,
+        &[
+            "--summary",
+            "--summary-limit",
+            "20",
+            "--start",
+            START,
+            "--end",
+            END,
+            "--json",
+        ],
+    );
+    let output = fixture.run(&args);
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "stale project summary must fail closed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("snapshot mismatch"));
+    assert!(!stderr.contains(CANARY));
 }

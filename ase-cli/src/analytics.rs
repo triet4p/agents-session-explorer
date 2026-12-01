@@ -7,12 +7,14 @@
 use ase_core::{err, RawStore, Result};
 use ase_work::{aggregate, reconciled, JournalAnalytics};
 use rayon::prelude::*;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::fs;
 use crate::config;
 use crate::journal_projection::{
-    layout_report, layout_selection, work_file, load_work, parse_work_window, project_work_file,
-    read_jsonl, validate_work_projection, ProjectedWork, SelectedWork, WorkFile,
+    complete_project_batch, layout_report, layout_selection, load_work, parse_batch_report,
+    parse_work_window, project_batch_view, project_selection_options, project_work_file, work_file,
+    read_jsonl_bytes, validate_work_projection, write_batch_report, SelectedWork, WorkFile,
+    PROJECT_BATCH_SCHEMA,
 };
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::{emit, outln};
@@ -34,9 +36,11 @@ pub(crate) fn analytics_usage() {
     outln!(
         "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
+         [--skip-stale-files --batch-report REPORT.json]\n\
          ase analytics project --summary [--summary-limit N] [--index FILE] [--omp-root DIR]...\n\
-         [--start ISO --end ISO] [--layout collection|direct] [--json]\n\
-         (summary is bounded and omits source paths; the default project output is unchanged)\n\
+         [--start ISO --end ISO] [--layout collection|direct]\n\
+         [--skip-stale-files --batch-report REPORT.json] [--json]\n\
+         (summary is bounded; skipped files require the reopenable batch report)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics tree --session ID [--index FILE] [--generation G]\n\
@@ -44,7 +48,7 @@ pub(crate) fn analytics_usage() {
          [--out REPORT.json] [--json]\n\
          (one pinned command composes verified root and parent headers with tree\n\
          totals, coverage, exclusions and reopen locators)\n\
-         ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
+         ase analytics reopen ROWS.jsonl|BATCH.json [--index FILE] [--json]\n\
          ase fixture-analytics --out DIR"
     );
 }
@@ -138,20 +142,46 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         }
         None
     };
+    let skip_snapshot_mismatch = has(args, "--skip-stale-files");
+    let batch_report = if has(args, "--batch-report") {
+        Some(opt(args, "--batch-report").ok_or_else(|| err("--batch-report needs FILE"))?)
+    } else {
+        None
+    };
+    if skip_snapshot_mismatch && batch_report.is_none() {
+        return Err(err("--skip-stale-files requires --batch-report FILE for pinned reopen"));
+    }
+    for output in [opt(args, "--out"), opt(args, "--report")] {
+        if batch_report
+            .as_deref()
+            .is_some_and(|path| output.as_deref() == Some(path))
+        {
+            return Err(err("--batch-report must use a different file from --out and --report"));
+        }
+    }
     let scope = index_scope::load(args, "analytics project")?;
     let indexed = index_scope::indexed_journals(&scope)?;
     let layout = layout_selection(&indexed, args)?;
+    let layout_value = layout_report(&layout)?;
     let window = parse_work_window(args)?;
     let limit = opt(args, "--limit").and_then(|s| s.parse::<usize>().ok());
     let selected = collect_analytics_files(&indexed, &layout, limit)?;
-    let projected: Vec<ProjectedWork> = selected
+    let selection = project_selection_options(args, window, limit);
+    let results = selected
         .files
         .par_iter()
         .map(|file| project_work_file(&scope.idx, &scope.store, file, &scope.generation, window))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Vec<_>>();
+    let mut batch = complete_project_batch(
+        &scope.idx,
+        &selected.files,
+        results,
+        skip_snapshot_mismatch,
+    )?;
+    let projected = std::mem::take(&mut batch.accepted);
     let rows: Vec<JournalAnalytics> = projected
         .iter()
-        .zip(selected.files.iter())
+        .zip(batch.accepted_files.iter())
         .map(|(item, file)| {
             let mut row = JournalAnalytics::new(item.projection.clone(), Some(file.project.clone()));
             if layout.mode == ase_work::layout::DIRECT {
@@ -162,6 +192,10 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         .collect();
     let report = aggregate(&rows);
     let ok = reconciled(&report);
+    let opt_in = skip_snapshot_mismatch || batch_report.is_some();
+    let batch_value = opt_in.then(|| {
+        project_batch_view(&batch, skip_snapshot_mismatch, batch_report.as_deref())
+    });
 
     if let Some(out) = opt(args, "--out") {
         let mut content = String::new();
@@ -175,13 +209,60 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         fs::write(&out, content).map_err(|e| err(format!("write analytics rows {out}: {e}")))?;
     }
     if let Some(out) = opt(args, "--report") {
-        let content = serde_json::to_vec_pretty(&report)
+        let mut report_value = serde_json::to_value(&report)
             .map_err(|e| err(format!("serialize analytics report: {e}")))?;
+        if let Some(batch) = &batch_value {
+            report_value["command"] = json!("analytics project");
+            report_value["status"] = json!(if batch["status"] == "partial" {
+                "partial"
+            } else if ok {
+                "ok"
+            } else {
+                "reconciliation_failed"
+            });
+            report_value["reconciliation_status"] =
+                json!(if ok { "ok" } else { "reconciliation_failed" });
+            report_value["source_scope"] = scope.report.clone();
+            report_value["index_scope"] = indexed.report.clone();
+            report_value["layout"] = layout_value.clone();
+            report_value["batch"] = batch.clone();
+        }
+        let content = if batch_value.is_some() {
+            serde_json::to_vec_pretty(&report_value)
+        } else {
+            serde_json::to_vec_pretty(&report)
+        }
+        .map_err(|e| err(format!("serialize analytics report: {e}")))?;
         fs::write(&out, content).map_err(|e| err(format!("write analytics report {out}: {e}")))?;
     }
+
+    let write_batch = |value: &Value| -> Result<()> {
+        let Some(path) = batch_report.as_deref() else {
+            return Ok(());
+        };
+        let artifact = json!({
+            "schema": PROJECT_BATCH_SCHEMA,
+            "command": "analytics project",
+            "index_path": crate::index::index_path(args).to_string_lossy().into_owned(),
+            "generation": &scope.generation,
+            "source_scope": &scope.report,
+            "index_scope": &indexed.report,
+            "layout": &layout_value,
+            "selection": &selection,
+            "status": &value["batch"]["status"],
+            "policy": &value["batch"]["policy"],
+            "coverage": &batch.coverage,
+            "files": &batch.files,
+            "report": value,
+            "accepted": &rows
+        });
+        write_batch_report(path, artifact)?;
+        Ok(())
+    };
+
     if let Some(summary_limit) = summary_limit {
         let index_label = crate::index::index_path(args).to_string_lossy().into_owned();
-        let value = crate::analytics_summary::build(
+        let mut value = crate::analytics_summary::build(
             &scope.idx,
             &scope.store,
             &scope.generation,
@@ -191,19 +272,27 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
             &indexed,
             &layout,
             &selected,
-            &selected.files,
+            &batch.accepted_files,
             &projected,
             window,
             summary_limit,
             ok,
         )?;
+        if let Some(batch) = &batch_value {
+            value["batch"] = batch.clone();
+            value["reconciliation_status"] =
+                json!(if ok { "ok" } else { "reconciliation_failed" });
+            if batch["status"] == "partial" {
+                value["status"] = json!("partial");
+            }
+        }
+        write_batch(&value)?;
         emit(&value, args);
-        if !ok {
+        if !ok || batch.coverage.skipped_files > 0 {
             std::process::exit(3);
         }
         return Ok(());
     }
-
 
     let mut value = serde_json::to_value(&report)
         .map_err(|e| err(format!("render analytics report: {e}")))?;
@@ -212,7 +301,7 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
     value["generation"] = json!(&scope.generation);
     value["source_scope"] = scope.report.clone();
     value["index_scope"] = indexed.report.clone();
-    value["layout"] = layout_report(&layout)?;
+    value["layout"] = layout_value.clone();
     value["applied_filters"] = scope.report["filter_roots"].clone();
     value["selection"] = json!({
         "scanned": selected.root_journals_scanned,
@@ -227,11 +316,23 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
         "layout_rejected": selected.layout_rejected,
         "root_selection": "all-root-journals; period totals filtered on message.timestamp"
     });
+    if let Some(batch) = &batch_value {
+        value["batch"] = batch.clone();
+        value["reconciliation_status"] = json!(if ok {
+            "ok"
+        } else {
+            "reconciliation_failed"
+        });
+        if batch["status"] == "partial" {
+            value["status"] = json!("partial");
+        }
+    }
     if !has(args, "--json") {
         value["buckets"] = json!([]);
     }
+    write_batch(&value)?;
     emit(&value, args);
-    if !ok {
+    if !ok || batch.coverage.skipped_files > 0 {
         std::process::exit(3);
     }
     Ok(())
@@ -291,8 +392,38 @@ fn cmd_analytics_session(args: &[String]) -> Result<()> {
 fn cmd_analytics_reopen(args: &[String]) -> Result<()> {
     let path = positional(args)
         .or_else(|| opt(args, "--projection"))
-        .ok_or_else(|| err("analytics reopen needs ROWS.jsonl"))?;
-    let rows: Vec<JournalAnalytics> = read_jsonl(&path)?;
+        .ok_or_else(|| err("analytics reopen needs ROWS.jsonl or BATCH.json"))?;
+    let bytes = fs::read(&path).map_err(|e| err(format!("read {path}: {e}")))?;
+    if let Some(artifact) = parse_batch_report::<JournalAnalytics>(&bytes, &path)? {
+        let context = crate::project_batch::prepare_reopen(
+            args,
+            &artifact,
+            "analytics project",
+            "analytics reopen",
+            |_idx, indexed, layout, _window, limit| {
+                collect_analytics_files(indexed, layout, limit)
+            },
+        )?;
+        let projections: Vec<_> = artifact
+            .accepted
+            .iter()
+            .map(|row| &row.projection)
+            .collect();
+        let summary = crate::journal_projection::reopen_accepted_batch(
+            &context.scope.idx,
+            &context.scope.store,
+            &context.scope.generation,
+            &artifact.files,
+            &projections,
+        )?;
+        return crate::project_batch::emit_reopen(
+            args,
+            &artifact,
+            &summary,
+            "analytics reopen",
+        );
+    }
+    let rows: Vec<JournalAnalytics> = read_jsonl_bytes(&path, &bytes)?;
     let (idx, store, generation) = load_work(args)?;
     let mut checked = 0u64;
     let mut verified = 0u64;

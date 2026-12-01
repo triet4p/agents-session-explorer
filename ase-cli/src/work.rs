@@ -15,8 +15,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use crate::config;
 use crate::journal_projection::{
-    layout_report, layout_selection, work_file, load_work, parse_work_window, project_work_file,
-    read_jsonl, validate_work_projection, ProjectedWork, SelectedWork, WorkFile,
+    complete_project_batch, layout_report, layout_selection, load_work, parse_batch_report,
+    parse_work_window, project_batch_view, project_selection_options, project_work_file,
+    read_jsonl, validate_work_projection, work_file, write_batch_report, SelectedWork, WorkFile,
+    PROJECT_BATCH_SCHEMA,
 };
 use crate::cli_option::{has, opt, positional};
 use crate::cli_output::{emit, outln};
@@ -28,12 +30,13 @@ pub(crate) fn work_usage() {
     outln!(
         "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
+         [--skip-stale-files --batch-report REPORT.json]\n\
          (journals come from the index; recorded publication roots set the scope,\n\
          --omp-root only narrows it; --layout selects a layout when evidence is mixed,\n\
-         and no env/home source is read)\n\
+         and no env/home source is read; skipped files need the reopenable batch report)\n\
          ase work session (--session ID | --file N) [--leaf ENTRY_ID] [--omp-root DIR]\n\
          [--generation G] [--out PROJECTION.json] [--json]\n\
-         ase work reopen PROJECTION.json [--index FILE] [--json]\n\
+         ase work reopen PROJECTION.json|BATCH.json [--index FILE] [--json]\n\
          ase work delta --task TOKEN [--project PROJECT] --before CHILD_SESSION_ID\n\
          \n         --after CHILD_SESSION_ID [--omp-root DIR] [--out DELTA.json]\n\
          \n         [--before-out FILE.json] [--after-out FILE.json] [--json]\n\
@@ -144,17 +147,38 @@ fn collect_work_files(
 
 
 fn cmd_work_project(args: &[String]) -> Result<()> {
+    let skip_snapshot_mismatch = has(args, "--skip-stale-files");
+    let batch_report = if has(args, "--batch-report") {
+        Some(opt(args, "--batch-report").ok_or_else(|| err("--batch-report needs FILE"))?)
+    } else {
+        None
+    };
+    if skip_snapshot_mismatch && batch_report.is_none() {
+        return Err(err("--skip-stale-files requires --batch-report FILE for pinned reopen"));
+    }
+    let out_path = opt(args, "--out");
+    if batch_report.as_deref().is_some_and(|path| out_path.as_deref() == Some(path)) {
+        return Err(err("--batch-report and --out must use different files"));
+    }
     let scope = index_scope::load(args, "work project")?;
     let indexed = index_scope::indexed_journals(&scope)?;
     let layout = layout_selection(&indexed, args)?;
     let window = parse_work_window(args)?;
     let limit = opt(args, "--limit").and_then(|s| s.parse::<usize>().ok());
     let selected = collect_work_files(&scope.idx, &indexed, &layout, window, limit)?;
-    let projected: Vec<ProjectedWork> = selected
+    let selection = project_selection_options(args, window, limit);
+    let results = selected
         .files
         .par_iter()
         .map(|file| project_work_file(&scope.idx, &scope.store, file, &scope.generation, window))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<Vec<_>>();
+    let mut batch = complete_project_batch(
+        &scope.idx,
+        &selected.files,
+        results,
+        skip_snapshot_mismatch,
+    )?;
+    let projected = std::mem::take(&mut batch.accepted);
 
     let mut rows: Vec<JournalRow> = Vec::with_capacity(projected.len());
     let mut counts = ase_work::AggregateCounts::default();
@@ -247,9 +271,47 @@ fn cmd_work_project(args: &[String]) -> Result<()> {
         "layout_orphan_children": selected.layout_orphan_children,
         "layout_rejected": selected.layout_rejected
     });
+    if skip_snapshot_mismatch || batch_report.is_some() {
+        value["batch"] = project_batch_view(
+            &batch,
+            skip_snapshot_mismatch,
+            batch_report.as_deref(),
+        );
+        value["status"] = json!(if batch.coverage.skipped_files > 0 {
+            "partial"
+        } else {
+            "ok"
+        });
+    }
+    if let Some(path) = batch_report {
+        let accepted: Vec<JournalProjection> =
+            projected.iter().map(|item| item.projection.clone()).collect();
+        let artifact = json!({
+            "schema": PROJECT_BATCH_SCHEMA,
+            "command": "work project",
+            "index_path": index_path(args).to_string_lossy().into_owned(),
+            "generation": &scope.generation,
+            "source_scope": &scope.report,
+            "index_scope": &indexed.report,
+            "layout": &value["layout"],
+            "selection": selection,
+            "status": &value["batch"]["status"],
+            "policy": &value["batch"]["policy"],
+            "coverage": &batch.coverage,
+            "files": &batch.files,
+            "report": &value,
+            "accepted": accepted
+        });
+        write_batch_report(&path, artifact)?;
+    }
     emit(&value, args);
+    if batch.coverage.skipped_files > 0 {
+        std::process::exit(3);
+    }
     Ok(())
 }
+
+
 
 
 fn cmd_work_session(args: &[String]) -> Result<()> {
@@ -304,8 +366,17 @@ fn cmd_work_session(args: &[String]) -> Result<()> {
 fn cmd_work_reopen(args: &[String]) -> Result<()> {
     let path = opt(args, "--projection")
         .or_else(|| positional(args))
-        .ok_or_else(|| err("work reopen needs PROJECTION.json"))?;
+        .ok_or_else(|| err("work reopen needs PROJECTION.json or BATCH.json"))?;
     let bytes = fs::read(&path).map_err(|e| err(format!("read projection {path}: {e}")))?;
+    if let Some(artifact) = parse_batch_report::<JournalProjection>(&bytes, &path)? {
+        return crate::project_batch::reopen_work_batch(
+            args,
+            artifact,
+            |idx, indexed, layout, window, limit| {
+                collect_work_files(idx, indexed, layout, window, limit)
+            },
+        );
+    }
     let projection: JournalProjection = serde_json::from_slice(&bytes)
         .map_err(|e| err(format!("parse projection {path}: {e}")))?;
     let (idx, store, generation) = load_work(args)?;

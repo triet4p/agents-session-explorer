@@ -9,6 +9,9 @@
 - Added opt-in `ase analytics project --summary` with a separate, bounded `project-analytics-summary-v1` view for recent sessions, nominal stored cost, supported failures and observed task labels. Ready locators retain the logical index and exact generation; the default project report is unchanged and the summary omits source paths and session text.
 - Added opt-in `ase show --content --max-content-chars N` to limit each verified content prefix by Unicode scalar values while leaving metadata-only defaults and unbounded `--content` unchanged.
 
+- Added opt-in `--skip-stale-files --batch-report` to `ase work project` and `ase analytics project`; only typed indexed snapshot mismatches are skipped atomically per file. Partial coverage, including zero accepted files, exits `3`; reopenable batch reports retain the saved pin, scope and skipped-file status while defaults remain fail-closed.
+
+
 
 ### Changed
 
