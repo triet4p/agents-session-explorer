@@ -7,7 +7,7 @@
 
 use crate::journal_projection::validate_work_projection;
 use ase_core::{err, Provider, RawStore, Result, SpanRef, NONE};
-use ase_index::{FsRawStore, Index};
+use ase_index::Index;
 use ase_ingest::util::fnv64;
 use ase_work::{
     build_tree_report, project_bytes, reopen_tree, sha256_hex, source_id, tree_reconciled,
@@ -15,13 +15,13 @@ use ase_work::{
     TreeParent, TreeSession, TREE_RULE, TREE_VERSION,
 };
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use crate::chain_root::root_verification;
 use crate::cli_option::opt;
 use crate::cli_output::emit;
-use crate::delegation_view::{delegation_inputs, session_relations};
+use crate::delegation_view::{delegation_inputs, session_relations, tree_parent_relations};
 use crate::index::{index_path, resolve_source};
 use crate::index_scope;
 use crate::journal_projection::parse_work_window;
@@ -30,6 +30,18 @@ use crate::show::{parse_span, span_label, unique_session};
 
 #[path = "analytics_tree_scope.rs"]
 mod scope;
+#[path = "analytics_tree_plan.rs"]
+mod plan;
+#[path = "analytics_tree_access.rs"]
+mod access;
+#[cfg(test)]
+#[path = "analytics_tree_access_tests.rs"]
+mod access_tests;
+
+use access::TreeRawStore;
+
+use plan::TreeWorkPlan;
+
 
 use scope::{
     scope_assessment, scope_aware_stale_sources, tree_edge_diagnostic, tree_report_view,
@@ -39,9 +51,9 @@ use scope::{
 const TREE_ANALYTICS_USAGE: &str =
     "ase analytics tree --session ID [--index FILE] [--generation G] [--omp-root DIR]...\n\
      [--view legacy|scope-aware] [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
-     (legacy keeps session-tree-analytics-v1; scope-aware selects v2 and separates\n\
-     intentional scope exclusions from uncertain edges; no claim, task inference\n\
-     or join script; a wrong pin stops with generation_mismatch, exit 4)";
+     (legacy keeps v1; scope-aware v2 reopens candidate headers and projects\n\
+     the root plus verified descendants; metadata never proves membership;\n\
+     unresolved candidates stay conservative; wrong pin exits 4)";
 
 pub(crate) fn tree_usage() {
     crate::cli_output::outln!("{TREE_ANALYTICS_USAGE}");
@@ -73,7 +85,7 @@ pub(super) fn bool_at(value: &Value, key: &str) -> bool {
 /// that must not receive a raw header object or its recorded cwd.
 fn root_check(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     session_idx: u32,
     key: &str,
     generation: &str,
@@ -109,7 +121,7 @@ fn root_check(
 
 /// The T3 locator rule without emitting flags: the target header must still
 /// declare its unique indexed id from the exact pinned bytes.
-fn locator_ready(idx: &Index, store: &FsRawStore, session_idx: u32) -> bool {
+fn locator_ready(idx: &Index, store: &dyn RawStore, session_idx: u32) -> bool {
     let Ok(session) = idx.session(session_idx) else {
         return false;
     };
@@ -155,11 +167,12 @@ fn edge_status(kind: &str, evidence: &[TreeEvidenceRef]) -> TreeLinkStatus {
 /// with both re-opened headers and a usable locator can carry reachability.
 fn tree_parent(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     relation: &Value,
     child_key: &str,
     generation: &str,
     in_scope: &BTreeMap<u32, &str>,
+    target_locator_ready: Option<bool>,
 ) -> Result<(TreeParent, Value)> {
     let kind = relation["kind"].as_str().unwrap_or("unresolved_parent");
     let evidence: Vec<TreeEvidenceRef> = relation["evidence"]
@@ -198,8 +211,9 @@ fn tree_parent(
         });
     let target_verified = target_idx.is_some_and(|value| {
         in_scope.contains_key(&idx.session(value).map(|s| s.file()).unwrap_or(u32::MAX))
-    }) && target_idx.is_some_and(|value| locator_ready(idx, store, value))
-        && bool_at(&relation["target_session"], "span_verified");
+    }) && target_idx.is_some_and(|value| {
+        target_locator_ready.unwrap_or_else(|| locator_ready(idx, store, value))
+    }) && bool_at(&relation["target_session"], "span_verified");
     let status = if kind == "parent_session" {
         if declaration_verified && target_verified {
             TreeLinkStatus::Verified
@@ -255,6 +269,7 @@ fn span_flags(label: &str, index_label: &str, generation: &str) -> Value {
     ])
 }
 
+
 pub fn run(args: &[String]) -> Result<()> {
     if args
         .first()
@@ -265,6 +280,7 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let report_view = tree_report_view(args)?;
     let scope = index_scope::load(args, "analytics tree")?;
+    let raw_store = TreeRawStore::new(&scope.store, cfg!(test));
     let indexed = index_scope::indexed_journals(&scope)?;
     let window = parse_work_window(args)?;
     let index_label = index_path(args).to_string_lossy().into_owned();
@@ -281,6 +297,8 @@ pub fn run(args: &[String]) -> Result<()> {
     let mut view = delegation_inputs(&scope.idx, published.as_ref())?;
     view.inputs
         .retain(|input| in_scope.contains_key(&input.session.file_id));
+    let tree_plan = (report_view == TreeReportView::ScopeAware)
+        .then(|| TreeWorkPlan::new(&view.inputs, root_idx));
 
     let mut checked_sessions = Vec::new();
     let mut raws: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -300,7 +318,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let root_evidence;
     if in_scope.contains_key(&root_file) {
         let (verified, evidence, summary) =
-            root_check(&scope.idx, &scope.store, root_idx, &root_key, &generation)?;
+            root_check(&scope.idx, &raw_store, root_idx, &root_key, &generation)?;
         root_verified = verified;
         root_summary = summary;
         root_evidence = evidence;
@@ -314,6 +332,59 @@ pub fn run(args: &[String]) -> Result<()> {
             false,
         );
     }
+    let mut tree_parents: BTreeMap<u32, (TreeParent, Value)> = BTreeMap::new();
+    let mut accepted_sessions = BTreeSet::new();
+    if let Some(plan) = &tree_plan {
+        let relations = tree_parent_relations(
+            &scope.idx,
+            &raw_store,
+            &view,
+            plan.edges(),
+            plan.edge_sources(),
+            &index_label,
+            &generation,
+        )?;
+        let mut checked_parents = BTreeMap::new();
+        for (session_idx, checked) in relations {
+            let key = tree_session_key("omp", session_idx);
+            let (parent, summary) = tree_parent(
+                &scope.idx,
+                &raw_store,
+                &checked.relation,
+                &key,
+                &generation,
+                &in_scope,
+                Some(checked.target_locator_ready),
+            )?;
+            if parent.status == TreeLinkStatus::Stale {
+                for evidence in parent.evidence.iter().filter(|item| !item.verified) {
+                    let rel = in_scope
+                        .get(&evidence.file_id)
+                        .copied()
+                        .unwrap_or("indexed-source");
+                    let source = source_id(rel);
+                    stale_files.insert(
+                        source.clone(),
+                        format!("{source}: indexed header bytes changed"),
+                    );
+                }
+            }
+            scope_edges.push(tree_edge_diagnostic(
+                &checked.relation,
+                &parent,
+                &key,
+                &generation,
+            ));
+            checked_parents.insert(session_idx, parent.clone());
+            tree_parents.insert(session_idx, (parent, summary));
+        }
+        if !stale_files.is_empty() {
+            let files: Vec<String> = stale_files.values().cloned().collect();
+            stale_refusal(&index_label, &generation, &files);
+        }
+        accepted_sessions = plan.accepted_sessions(&checked_parents);
+    }
+
 
     let mut sessions: Vec<TreeSession> = Vec::new();
     for session_idx in 0..scope.idx.session_count {
@@ -323,17 +394,21 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         let key = tree_session_key("omp", session_idx);
         let session_id = scope.idx.session(session_idx)?.id().to_string();
-        let mut is_in_scope = false;
+        let is_in_scope = in_scope.contains_key(&file.id);
         let mut project = None;
         let projection;
-        if let Some(rel) = in_scope.get(&file.id) {
-            is_in_scope = true;
+        let should_project = is_in_scope
+            && (report_view == TreeReportView::Legacy
+                || accepted_sessions.contains(&session_idx));
+        if should_project {
+            let rel = in_scope[&file.id];
             project = rel
                 .split('/')
                 .next()
                 .filter(|part| !part.is_empty())
                 .map(str::to_string);
-            let bytes = scope.store.bytes(file.id)?;
+            let bytes = raw_store.bytes(file.id)?;
+            raw_store.note_projection(file.id);
             let sha = sha256_hex(&bytes);
             let sid = source_id(rel);
             let options = ProjectOptions {
@@ -352,7 +427,7 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             raws.insert(sid.clone(), bytes.to_vec());
         } else {
-            // Out-of-scope files contribute no turns and receive no raw read.
+            // Metadata-only placeholders retain scope accounting without reading the journal.
             let sid = source_id("");
             let options = ProjectOptions {
                 file_id: file.id,
@@ -362,10 +437,11 @@ pub fn run(args: &[String]) -> Result<()> {
                 sha256: &sha256_hex(b""),
                 event_base: file.event_start(),
                 explicit_leaf: None,
-                window: None,
+                window: is_in_scope.then_some(window).flatten(),
             };
             projection = project_bytes(&options, b"")?;
         }
+
         let mut tree_session = TreeSession::new(&key, JournalAnalytics::new(projection, project))
             .with_provider("omp")
             .with_project(None);
@@ -383,46 +459,44 @@ pub fn run(args: &[String]) -> Result<()> {
             "parent": Value::Null
         });
         if is_in_scope {
-            let relations = session_relations(
-                &scope.idx,
-                &scope.store,
-                &view,
-                session_idx,
-                &index_label,
-                Some(&generation),
-                false,
-            )?;
-            if let Some(relation) = relations.iter().find(|item| {
-                matches!(
-                    item["kind"].as_str().unwrap_or(""),
-                    "parent_session"
-                        | "unresolved_parent"
-                        | "ambiguous_parent"
-                        | "self_parent"
-                        | "unsupported_parent"
-                )
-            }) {
-                let (parent, summary) = tree_parent(
+            if report_view == TreeReportView::Legacy {
+                let relations = session_relations(
                     &scope.idx,
-                    &scope.store,
-                    relation,
-                    &key,
-                    &generation,
-                    &in_scope,
+                    &raw_store,
+                    &view,
+                    session_idx,
+                    &index_label,
+                    Some(&generation),
+                    false,
                 )?;
-                if report_view == TreeReportView::ScopeAware {
-                    scope_edges.push(tree_edge_diagnostic(
+                if let Some(relation) = relations.iter().find(|item| {
+                    matches!(
+                        item["kind"].as_str().unwrap_or(""),
+                        "parent_session"
+                            | "unresolved_parent"
+                            | "ambiguous_parent"
+                            | "self_parent"
+                            | "unsupported_parent"
+                    )
+                }) {
+                    let (parent, summary) = tree_parent(
+                        &scope.idx,
+                        &raw_store,
                         relation,
-                        &parent,
                         &key,
                         &generation,
-                    ));
+                        &in_scope,
+                        None,
+                    )?;
+                    tree_session = tree_session.with_parent(parent);
+                    checks["parent"] = summary;
                 }
+            } else if let Some((parent, summary)) = tree_parents.remove(&session_idx) {
                 tree_session = tree_session.with_parent(parent);
                 checks["parent"] = summary;
             }
         }
-        if is_in_scope {
+        if is_in_scope && report_view == TreeReportView::Legacy {
             checked_sessions.push(checks);
         }
         sessions.push(tree_session);
@@ -433,14 +507,21 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 
     let report = build_tree_report(&sessions, &root_key, &generation)?;
-    let assessment = (report_view == TreeReportView::ScopeAware)
-        .then(|| scope_assessment(&report, &sessions, &scope_edges));
+    let assessment = tree_plan.as_ref().map(|plan| {
+        let mut assessment = scope_assessment(&report, &sessions, &scope_edges);
+        scope::apply_pruned_scope(
+            &mut assessment,
+            &plan.pruned_session_reasons(),
+            &plan.pruned_edge_reasons(),
+        );
+        assessment
+    });
     if let Some(assessment) = &assessment {
         if !stale_files.is_empty() {
             let stale_sources = stale_files.keys().cloned().collect();
             let affected = scope_aware_stale_sources(
                 &scope.idx,
-                &scope.store,
+                &raw_store,
                 &sessions,
                 &stale_sources,
                 assessment,
@@ -617,7 +698,7 @@ pub fn run(args: &[String]) -> Result<()> {
                     "cost": &report.contract.cost,
                     "duration_vs_clock": &report.contract.duration_vs_clock,
                     "missing_value_policy": &report.contract.missing_value_policy,
-                    "scope": "the effective indexed scope is reported separately; filtered branches and components proven disconnected do not make this view partial, while unknown or relevant edges remain uncertain",
+                    "scope": "the effective indexed scope is separate; pinned metadata narrows raw work but never proves membership; components excluded by the candidate graph do not make this view partial, while unresolved or relevant edges remain uncertain; excluded raw bytes are not freshness-checked",
                     "status": "verified requires a verified root, reopened totals, reconciliation, and no relevant or uncertain edge",
                     "reopen": &report.contract.reopen
                 },
@@ -632,6 +713,8 @@ pub fn run(args: &[String]) -> Result<()> {
             .map_err(|e| err(format!("serialize tree report: {e}")))?;
         fs::write(&out, content).map_err(|e| err(format!("write tree report {out}: {e}")))?;
     }
+    #[cfg(test)]
+    access::record_tree_access_trace(raw_store.trace());
     emit(&value, args);
     
     Ok(())
@@ -669,4 +752,5 @@ mod tests {
         )];
         assert_eq!(edge_status("parent_session", &stale), TreeLinkStatus::Stale);
     }
+
 }

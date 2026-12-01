@@ -2,7 +2,7 @@
 
 use super::{bool_at, evidence_ref};
 use ase_core::{err, Result};
-use ase_index::{FsRawStore, Index};
+use ase_index::Index;
 use ase_work::{
     tree_session_key, TreeEvidenceRef, TreeLinkStatus, TreeParent, TreeReport, TreeSession,
 };
@@ -465,9 +465,44 @@ pub(super) fn scope_assessment(
     }
 }
 
+pub(super) fn apply_pruned_scope(
+    assessment: &mut ScopeAssessment,
+    session_reasons: &BTreeMap<u32, &'static str>,
+    edge_reasons: &[(u32, &'static str)],
+) {
+    for reason in session_reasons.values().copied() {
+        if reason == "no_parent_declaration" {
+            continue;
+        }
+        let mut remove_empty = false;
+        if let Some(count) = assessment
+            .session_counts_by_reason
+            .get_mut("no_parent_declaration")
+        {
+            *count = count.saturating_sub(1);
+            remove_empty = *count == 0;
+        }
+        if remove_empty {
+            assessment
+                .session_counts_by_reason
+                .remove("no_parent_declaration");
+        }
+        add_count(&mut assessment.session_counts_by_reason, reason);
+    }
+    for (_, reason) in edge_reasons {
+        add_count(
+            assessment
+                .edge_counts_by_reason
+                .entry((*reason).to_string())
+                .or_default(),
+            "irrelevant",
+        );
+    }
+}
+
 pub(super) fn scope_aware_stale_sources(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn ase_core::RawStore,
     sessions: &[TreeSession],
     stale_sources: &BTreeSet<String>,
     assessment: &ScopeAssessment,

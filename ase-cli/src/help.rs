@@ -249,8 +249,9 @@ const ANALYTICS_REOPEN_USAGE: &str = "ase analytics reopen ROWS.jsonl [--index F
 const ANALYTICS_TREE_USAGE: &str =
     "ase analytics tree --session ID [--index FILE] [--generation G] [--omp-root DIR]...\n\
      [--view legacy|scope-aware] [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
-     (legacy keeps session-tree-analytics-v1; scope-aware selects v2 and reports\n\
-     effective scope, reason counts and only relevant or uncertain edges)";
+     (legacy keeps v1; scope-aware v2 uses pinned metadata only for candidate discovery,\n\
+     reopens candidate headers and projects the root plus verified descendants;\n\
+     unresolved or unsupported candidates stay uncertain; metadata never proves membership)";
 const FIXTURE_ANALYTICS_USAGE: &str =
     "ase fixture-analytics --out DIR\n\
      (nominal stored cost, duration vs clock union, coverage; no repricing and no stats.db dependency)";

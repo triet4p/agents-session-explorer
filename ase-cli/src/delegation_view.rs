@@ -11,7 +11,7 @@ use ase_delegation::{
     Declaration, Edge, ObservationKind, SessionInput, SessionRef, Status, TargetKey, RULE_NAME,
     RULE_VERSION,
 };
-use ase_index::{FsRawStore, Index};
+use ase_index::Index;
 use ase_ingest::util::fnv64;
 use ase_postings::Publication;
 use ase_work::layout::{self, JournalPath};
@@ -20,11 +20,28 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
 use crate::show::span_label;
+use crate::session_nav::declared_session_id;
 
 pub(crate) struct DelegationView {
     pub(crate) inputs: Vec<SessionInput>,
     pub(crate) project_scope: Value,
 }
+#[derive(Clone, Debug)]
+pub(crate) struct TreeParentRelation {
+    pub(crate) relation: Value,
+    pub(crate) target_locator_ready: bool,
+}
+
+#[derive(Clone, Debug)]
+struct HeaderVerification {
+    event: Option<u32>,
+    span: Option<String>,
+    verified: bool,
+    locator_ready: bool,
+}
+
+type HeaderCache = BTreeMap<u32, HeaderVerification>;
+
 
 const FILENAME_CANDIDATE_RULE_NAME: &str = "parent-session-filename-candidate";
 const FILENAME_CANDIDATE_RULE_VERSION: &str = "filename-candidate-v1";
@@ -324,31 +341,47 @@ fn session_value(session: &SessionRef) -> Value {
     })
 }
 
-/// Reopen one header span and report whether the indexed digest still matches.
+/// Reopen one header span once per relation batch and memoize its evidence.
 fn verified_header(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     session: &SessionRef,
-) -> (Option<u32>, Option<String>, bool) {
-    let Ok(view) = idx.session(session.session_idx) else {
-        return (None, None, false);
-    };
-    let header = view.header();
-    let Ok(event) = idx.event(header) else {
-        return (Some(header), None, false);
-    };
-    let span = event.span();
-    let Ok(file) = idx.file(session.file_id) else {
-        return (Some(header), None, false);
-    };
-    if crate::index_scope::guard_indexed_source(file.path()).is_err() {
-        return (Some(header), Some(span_label(span)), false);
+    cache: &mut HeaderCache,
+) -> HeaderVerification {
+    if let Some(checked) = cache.get(&session.session_idx) {
+        return checked.clone();
     }
-    let verified = store
-        .span(span)
-        .map(|bytes| fnv64(&bytes) == event.hash())
-        .unwrap_or(false);
-    (Some(header), Some(span_label(span)), verified)
+    let mut checked = HeaderVerification {
+        event: None,
+        span: None,
+        verified: false,
+        locator_ready: false,
+    };
+    if let Ok(index_session) = idx.session(session.session_idx) {
+        let header = index_session.header();
+        checked.event = Some(header);
+        if let (Ok(event), Ok(file)) = (idx.event(header), idx.file(session.file_id)) {
+            let span = event.span();
+            checked.span = Some(span_label(span));
+            if event.session() == session.session_idx
+                && index_session.file() == session.file_id
+                && span.file == session.file_id
+                && crate::index_scope::guard_indexed_source(file.path()).is_ok()
+            {
+                if let Ok(raw) = store.span(span) {
+                    checked.verified = fnv64(&raw) == event.hash();
+                    checked.locator_ready = checked.verified
+                        && !index_session.path_derived()
+                        && !session.id.is_empty()
+                        && idx.sessions_with_id(&session.id).len() == 1
+                        && declared_session_id(file.provider(), &raw).as_deref()
+                            == Some(session.id.as_str());
+                }
+            }
+        }
+    }
+    cache.insert(session.session_idx, checked.clone());
+    checked
 }
 
 /// Evidence row for one header, built from one reopen result.
@@ -399,12 +432,13 @@ fn basis_label(key: &TargetKey) -> Value {
 
 fn parent_relation(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     edge: &Edge,
     index_label: &str,
     generation: Option<&str>,
     inputs: &[SessionInput],
     filename_candidates: Option<&FilenameCandidateIndex>,
+    cache: &mut HeaderCache,
 ) -> Value {
     let kind = match edge.status {
         Status::Linked => "parent_session",
@@ -413,17 +447,32 @@ fn parent_relation(
         Status::UnlinkedSelf => "self_parent",
         Status::UnlinkedUnsupported => "unsupported_parent",
     };
-    let declaration_check = verified_header(idx, store, &edge.from);
-    let declaration_verified = declaration_check.2;
-    let mut evidence = vec![header_evidence("declaration", &edge.from, declaration_check)];
+    let declaration_check = verified_header(idx, store, &edge.from, cache);
+    let declaration_verified = declaration_check.verified;
+    let mut evidence = vec![header_evidence(
+        "declaration",
+        &edge.from,
+        (
+            declaration_check.event,
+            declaration_check.span.clone(),
+            declaration_check.verified,
+        ),
+    )];
     let target_id = edge.target.as_ref().map(|target| target.id.clone());
     let mut target_session = Value::Null;
     if let Some(target) = &edge.target {
-        let target_check = verified_header(idx, store, target);
-        let target_verified = target_check.2;
-        let span = target_check.1.clone();
-        evidence.push(header_evidence("target", target, target_check));
-        let linked_verified = declaration_verified && target_verified;
+        let target_check = verified_header(idx, store, target, cache);
+        let span = target_check.span.clone();
+        evidence.push(header_evidence(
+            "target",
+            target,
+            (
+                target_check.event,
+                target_check.span,
+                target_check.verified,
+            ),
+        ));
+        let linked_verified = declaration_verified && target_check.verified;
         target_session = reopened_target(
             target,
             linked_verified,
@@ -436,11 +485,11 @@ fn parent_relation(
         .candidates
         .iter()
         .map(|candidate| {
-            let checked = verified_header(idx, store, candidate);
+            let checked = verified_header(idx, store, candidate, cache);
             let mut value = session_value(candidate);
-            value["span_verified"] = json!(checked.2);
+            value["span_verified"] = json!(checked.verified);
             value["locator"] = Value::Null;
-            if let Some(span) = checked.1 {
+            if let Some(span) = checked.span {
                 value["header_span"] = json!(span);
             }
             value
@@ -469,25 +518,37 @@ fn parent_relation(
 
 fn child_relation(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     edge: &Edge,
     index_label: &str,
     generation: Option<&str>,
     inputs: &[SessionInput],
     filename_candidates: Option<&FilenameCandidateIndex>,
+    cache: &mut HeaderCache,
 ) -> Value {
-    let child_check = verified_header(idx, store, &edge.from);
-    let child_verified = child_check.2;
+    let child_check = verified_header(idx, store, &edge.from, cache);
+    let child_verified = child_check.verified;
     let mut parent_session = Value::Null;
-    let mut evidence = vec![header_evidence("child_declaration", &edge.from, child_check)];
+    let mut evidence = vec![header_evidence(
+        "child_declaration",
+        &edge.from,
+        (child_check.event, child_check.span.clone(), child_check.verified),
+    )];
     if let Some(target) = edge.target.as_ref() {
-        let parent_check = verified_header(idx, store, target);
-        let parent_verified = parent_check.2;
-        let span = parent_check.1.clone();
-        evidence.push(header_evidence("parent", target, parent_check));
+        let parent_check = verified_header(idx, store, target, cache);
+        let span = parent_check.span.clone();
+        evidence.push(header_evidence(
+            "parent",
+            target,
+            (
+                parent_check.event,
+                parent_check.span,
+                parent_check.verified,
+            ),
+        ));
         parent_session = reopened_target(
             target,
-            child_verified && parent_verified,
+            child_verified && parent_check.verified,
             span.as_deref(),
             index_label,
             generation,
@@ -520,9 +581,51 @@ fn child_relation(
 /// Forward and reverse relations for one resolved session. Reverse relations
 /// exist only for linked declarations; nothing is inferred for absent,
 /// ambiguous, self or unsupported ones.
+pub(crate) fn tree_parent_relations(
+    idx: &Index,
+    store: &dyn RawStore,
+    view: &DelegationView,
+    edges: &[Edge],
+    children: &std::collections::BTreeSet<u32>,
+    index_label: &str,
+    generation: &str,
+) -> Result<BTreeMap<u32, TreeParentRelation>> {
+    let mut header_cache = HeaderCache::new();
+    let mut out = BTreeMap::new();
+    for edge in edges {
+        if !children.contains(&edge.from.session_idx) {
+            continue;
+        }
+        let relation = parent_relation(
+            idx,
+            store,
+            edge,
+            index_label,
+            Some(generation),
+            &view.inputs,
+            None,
+            &mut header_cache,
+        );
+        let target_locator_ready = edge.target.as_ref().is_some_and(|target| {
+            verified_header(idx, store, target, &mut header_cache).locator_ready
+        });
+        out.insert(
+            edge.from.session_idx,
+            TreeParentRelation {
+                relation,
+                target_locator_ready,
+            },
+        );
+    }
+    Ok(out)
+}
+
+/// Forward and reverse relations for one resolved session. Reverse relations
+/// exist only for linked declarations; nothing is inferred for absent,
+/// ambiguous, self or unsupported ones.
 pub(crate) fn session_relations(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     view: &DelegationView,
     session_idx: u32,
     index_label: &str,
@@ -535,6 +638,7 @@ pub(crate) fn session_relations(
     } else {
         None
     };
+    let mut header_cache = HeaderCache::new();
     let mut out = Vec::new();
     if let Some(edge) = audit
         .edges
@@ -549,6 +653,7 @@ pub(crate) fn session_relations(
             generation,
             &view.inputs,
             filename_candidates.as_ref(),
+            &mut header_cache,
         ));
     }
     for edge in &audit.edges {
@@ -569,6 +674,7 @@ pub(crate) fn session_relations(
                 generation,
                 &view.inputs,
                 filename_candidates.as_ref(),
+                &mut header_cache,
             ));
         }
     }

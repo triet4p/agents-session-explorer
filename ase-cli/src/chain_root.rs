@@ -7,7 +7,7 @@ use crate::index_scope::guard_indexed_source;
 use crate::session_nav::declared_session_id_value;
 use crate::show::span_label;
 use ase_core::{Provider, RawStore, Result, NONE};
-use ase_index::{FsRawStore, Index};
+use ase_index::Index;
 use ase_ingest::util::fnv64;
 use serde_json::{json, Value};
 
@@ -53,7 +53,7 @@ fn verification_value(
 /// identified OMP header with an absent parentSession proves a root.
 pub(crate) fn root_verification(
     idx: &Index,
-    store: &FsRawStore,
+    store: &dyn RawStore,
     session_idx: u32,
 ) -> Result<Value> {
     let session = idx.session(session_idx)?;

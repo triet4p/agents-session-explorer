@@ -530,7 +530,7 @@ runs, so rebuilding will not reproduce the release digest.
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session, and `ase open --chain-args` adds a pinned `ase chain from-open` route. `ase chain` re-verifies the hit, reports the parent with reopened header evidence and only emits a parent route for one linked, verified target; its opt-in `--claims FILE` replays same-generation advisory OMP stock claims without changing membership. Locators keep the logical `--index FILE` and pin the generation; a republished path stops with `generation_mismatch` (exit `4`). |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |
-| Session tree | `ase analytics tree --session ID [--index FILE] [--generation G] [--view legacy|scope-aware]` returns a pinned report; v1 remains the default, and v2 separates intentional scope exclusions from uncertain edges. It never joins scripts, claims, basenames or task membership, and leaves `analytics session|project|reopen` and `work` output unchanged. |
+| Session tree | `ase analytics tree --session ID [--index FILE] [--generation G] [--view legacy|scope-aware]` returns a pinned report; v1 remains the default and preserves its published output. In v2, pinned-index metadata only narrows candidate edges; raw headers are reopened before a link is used and full journals are projected only for the root and verified descendants. Disconnected components are counted without raw reads; uncertain edges remain conservative. |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
 | Optional model layer | `ase judge`, `ase llm` run offline evaluation against a local runner or an explicitly configured API profile. |
@@ -630,15 +630,17 @@ counts exclusions by reason without listing every unrelated index session.
 
 The root must be an OMP header that reopens with the exact indexed id and no
 `parentSession` field. A descendant edge must come from `delegation-v2` with
-both headers reopened on the pinned generation. A bare filename candidate,
-claim, directory, proximity or shared entry id never creates an edge. V2
-separates scope-filtered sessions, disconnected components with verified
-evidence, and edges that may still affect the requested tree. Intentional
-scope filtering and a rejected component proven disconnected do not alone
-make a report `partial`; an unresolved, stale, unsupported or ambiguous edge
-that cannot be excluded from the tree remains uncertain and prevents
-`verified`. The v2 report lists only tree rows and relevant/uncertain edge
-details, with counts by reason for other exclusions.
+both header endpoints reopened on the pinned generation. A bare filename
+candidate, claim, directory, proximity or shared entry id never creates an edge.
+V2 uses the pinned index's delegation candidate graph only to narrow raw work;
+metadata alone never establishes membership. The root header and headers for
+candidate edge declarations and indexed targets are reopened; full journal
+projection is limited to the root and descendants with verified edges.
+Components excluded by that candidate graph contribute reason counts without
+raw reads or projection. Unresolved/unsupported edges and ambiguous edges that
+may intersect the candidate tree remain uncertain. Bytes in an excluded
+component are not freshness-checked, so `verified` applies to the accepted
+subtree and checked candidate edges, not every journal in the index.
 
 Both views report `leaf`, `all` and outside-leaf totals, duration and shared
 clock union, coverage, reconciliation, reopen and generation-pinned evidence
