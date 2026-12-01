@@ -195,27 +195,29 @@ fn priced_child(id: &str, parent: &str, cost: f64, text: &str) -> Vec<Value> {
     ]
 }
 
-/// Write one synthetic root tree plus a second indexed root holding a canary
-/// child. The canary is a real parent-linked session only when the caller
-/// widens the scope; a narrowed run never reads or reports it.
+/// Write a synthetic tree plus a second project with an unrelated rejected
+/// component, an unresolved edge and a linked canary branch. Callers select
+/// only indexed paths; the fixture never discovers other files.
 pub fn run(args: &[String]) -> Result<()> {
     let out = PathBuf::from(opt(args, "--out").ok_or_else(|| err("fixture-tree needs --out DIR"))?);
     let main = out.join("roots").join("main");
     let stem = main.join("tree-root");
     let canary = out.join("roots").join("canary");
+    let canary_clean = canary.join("clean");
+    let canary_uncertain = canary.join("uncertain");
     write(&main.join("tree-root.jsonl"), &oracle_root())?;
     write(&stem.join("tree-child.jsonl"), &oracle_child())?;
 
     write(
-        &stem.join("ambiguous-a.jsonl"),
+        &canary_clean.join("ambiguous-a.jsonl"),
         &[head("tree-ambiguous-target", None), user("aa")],
     )?;
     write(
-        &stem.join("ambiguous-b.jsonl"),
+        &canary_clean.join("ambiguous-b.jsonl"),
         &[head("tree-ambiguous-target", None), user("ab")],
     )?;
     write(
-        &stem.join("ambiguous-child.jsonl"),
+        &canary_clean.join("ambiguous-child.jsonl"),
         &priced_child(
             "tree-ambiguous-child",
             "tree-ambiguous-target",
@@ -224,7 +226,7 @@ pub fn run(args: &[String]) -> Result<()> {
         ),
     )?;
     write(
-        &stem.join("unresolved-child.jsonl"),
+        &canary_uncertain.join("unresolved-child.jsonl"),
         &priced_child(
             "tree-unresolved-child",
             "tree-absent-parent",
@@ -238,7 +240,7 @@ pub fn run(args: &[String]) -> Result<()> {
     )?;
     // A bare indexed filename is a diagnostic candidate, never a link.
     write(
-        &stem.join("filename-child.jsonl"),
+        &canary_uncertain.join("filename-child.jsonl"),
         &priced_child("tree-filename-child", "tree-child.jsonl", 17.0, "synthetic"),
     )?;
     // Two mutually declaring sessions form a bounded cycle; neither is

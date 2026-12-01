@@ -248,15 +248,15 @@ const ANALYTICS_SESSION_USAGE: &str =
 const ANALYTICS_REOPEN_USAGE: &str = "ase analytics reopen ROWS.jsonl [--index FILE] [--json]";
 const ANALYTICS_TREE_USAGE: &str =
     "ase analytics tree --session ID [--index FILE] [--generation G] [--omp-root DIR]...\n\
-     [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
-     (one pinned command composes verified root and parent headers with tree\n\
-     totals, coverage, exclusions and generation-pinned evidence locators)";
+     [--view legacy|scope-aware] [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
+     (legacy keeps session-tree-analytics-v1; scope-aware selects v2 and reports\n\
+     effective scope, reason counts and only relevant or uncertain edges)";
 const FIXTURE_ANALYTICS_USAGE: &str =
     "ase fixture-analytics --out DIR\n\
      (nominal stored cost, duration vs clock union, coverage; no repricing and no stats.db dependency)";
 const FIXTURE_TREE_USAGE: &str =
     "ase fixture-tree --out DIR\n\
-     (synthetic pinned session tree with oracle costs, rejected edges and a canary root)";
+     (synthetic tree totals, scoped and unresolved branches, disconnected ambiguous edges, self/cycle and canary fixtures)";
 const FIXTURE_ADAPTER_USAGE: &str =
     "ase fixture-adapter --out DIR [--parents N]\n\
      (--parents adds N synthetic parent journals with matching children; default 1;\n\

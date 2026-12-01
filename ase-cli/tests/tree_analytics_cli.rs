@@ -73,6 +73,10 @@ struct TreeFixture {
 
 impl TreeFixture {
     fn build(name: &str) -> Self {
+        Self::build_with_index(name, "tree.ase.index")
+    }
+
+    fn build_with_index(name: &str, index_path: &str) -> Self {
         let cli = scratch(name);
         let setup = cli.run(&args(&["fixture-tree", "--out", "fixture"]));
         assert!(setup.status.success(), "{}", combined(&setup));
@@ -86,7 +90,7 @@ impl TreeFixture {
             .join("fixture/roots/canary")
             .to_string_lossy()
             .into_owned();
-        let index = "tree.ase.index".to_string();
+        let index = index_path.to_string();
         let publication = ok(
             &cli,
             &[
@@ -115,6 +119,20 @@ impl TreeFixture {
     }
 
     fn tree(&self, session: &str, narrow: bool) -> Output {
+        let roots = if narrow {
+            vec![self.main_root.clone()]
+        } else {
+            Vec::new()
+        };
+        self.tree_with_roots_and_view(session, None, &roots)
+    }
+
+    fn tree_with_roots_and_view(
+        &self,
+        session: &str,
+        view: Option<&str>,
+        roots: &[String],
+    ) -> Output {
         let mut values = vec![
             "analytics".to_string(),
             "tree".to_string(),
@@ -125,9 +143,13 @@ impl TreeFixture {
             "--generation".to_string(),
             self.generation.clone(),
         ];
-        if narrow {
+        if let Some(view) = view {
+            values.push("--view".to_string());
+            values.push(view.to_string());
+        }
+        for root in roots {
             values.push("--omp-root".to_string());
-            values.push(self.main_root.clone());
+            values.push(root.clone());
         }
         values.push("--json".to_string());
         self.cli.run(&values)
@@ -213,7 +235,20 @@ fn test_analytics_tree_reports_verified_on_a_clean_root_and_child_index() {
 #[test]
 fn test_analytics_tree_returns_oracle_totals_with_verified_root_and_edge() {
     let fixture = TreeFixture::build("tree-cli-oracle");
-    let output = fixture.tree("tree-root", true);
+    let clean = fixture
+        .cli
+        .cwd
+        .join("fixture/roots/canary/clean")
+        .to_string_lossy()
+        .into_owned();
+    let uncertain = fixture
+        .cli
+        .cwd
+        .join("fixture/roots/canary/uncertain")
+        .to_string_lossy()
+        .into_owned();
+    let roots = vec![fixture.main_root.clone(), clean, uncertain];
+    let output = fixture.tree_with_roots_and_view("tree-root", None, &roots);
     assert!(output.status.success(), "{}", combined(&output));
     let report = json(&output);
     assert_eq!(report["command"], "analytics tree");
@@ -313,7 +348,7 @@ fn test_analytics_tree_scope_narrowing_controls_canary_membership() {
         .unwrap()
         .iter()
         .any(|row| row["session_id"] == "tree-canary"));
-    assert_eq!(narrow["scope"]["index_files_outside_scope"], 1);
+    assert_eq!(narrow["scope"]["index_files_outside_scope"], 6);
 
     // A parent-declared session is not a verified root, even though the command
     // still reports the evidence-backed part of that subtree.
@@ -321,6 +356,189 @@ fn test_analytics_tree_scope_narrowing_controls_canary_membership() {
     assert_eq!(partial["status"], "root_unverified");
     assert_eq!(partial["root"]["verification"]["status"], "declared_parent");
     assert_eq!(partial["totals"]["all"]["cost_usd"], 11.0);
+
+    let scope_partial_output = fixture.tree_with_roots_and_view(
+        "tree-child",
+        Some("scope-aware"),
+        &[fixture.main_root.clone()],
+    );
+    assert!(
+        scope_partial_output.status.success(),
+        "{}",
+        combined(&scope_partial_output)
+    );
+    let scope_partial = json(&scope_partial_output);
+    assert_eq!(scope_partial["status"], "root_unverified");
+    assert_eq!(scope_partial["complete"], false);
+    assert_eq!(scope_partial["totals"]["all"]["cost_usd"], 11.0);
+    assert!(scope_partial["evidence_locators"]
+        .as_array()
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn test_scope_aware_view_separates_scope_and_irrelevant_edges_from_uncertainty() {
+    let fixture = TreeFixture::build_with_index("tree scope-aware", "tree scope.ase.index");
+    let canary_clean = fixture
+        .cli
+        .cwd
+        .join("fixture/roots/canary/clean")
+        .to_string_lossy()
+        .into_owned();
+    let roots = vec![fixture.main_root.clone(), canary_clean];
+    let scoped = fixture.tree_with_roots_and_view("tree-root", Some("scope-aware"), &roots);
+    assert!(scoped.status.success(), "{}", combined(&scoped));
+    let report = json(&scoped);
+    assert_eq!(report["rule_version"], "session-tree-analytics-v2");
+    assert_eq!(report["view"], "scope-aware");
+    assert_eq!(report["status"], "verified");
+    assert_eq!(report["complete"], true);
+    assert_eq!(report["index"]["path"], "tree scope.ase.index");
+    assert_eq!(report["totals"]["leaf"]["cost_usd"], 16.0);
+    assert_eq!(report["totals"]["all"]["cost_usd"], 23.0);
+    assert_eq!(report["totals"]["outside_leaf"]["cost_usd"], 7.0);
+    assert_eq!(report["totals"]["all"]["clock_union_ms"], 20.0);
+    assert_eq!(report["totals"]["all"]["coverage"]["turns"], 27);
+    assert_eq!(report["totals"]["all"]["coverage"]["cost_present"], 24);
+    assert_eq!(report["reopen"]["status"], "verified");
+    assert!(report.get("header_checks").is_none());
+    assert!(report["rejected_edges"].as_array().unwrap().is_empty());
+    assert!(
+        report["scope"]["sessions"]["out_of_scope"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    assert_eq!(
+        report["exclusions"]["session_counts_by_reason"]["out_of_scope"],
+        report["scope"]["sessions"]["out_of_scope"]
+    );
+    assert_eq!(
+        report["exclusions"]["edge_counts_by_reason"]["ambiguous"]["irrelevant"],
+        1
+    );
+    assert_eq!(
+        report["exclusions"]["edge_counts_by_reason"]["self"]["irrelevant"],
+        1
+    );
+    assert_eq!(
+        report["exclusions"]["edge_counts_by_reason"]["cycle"]["irrelevant"],
+        2
+    );
+    assert!(!String::from_utf8_lossy(&scoped.stdout).contains("TREE_CANARY_SECRET_TOKEN"));
+
+    for locator in report["evidence_locators"].as_array().unwrap() {
+        assert_eq!(locator["verified"], true);
+        let flags = locator["flags"].as_array().unwrap();
+        assert!(flags.contains(&Value::from("tree scope.ase.index")));
+        assert!(flags.contains(&Value::from(fixture.generation.clone())));
+    }
+
+    let legacy_default =
+        fixture.tree_with_roots_and_view("tree-root", None, &roots);
+    let legacy_explicit =
+        fixture.tree_with_roots_and_view("tree-root", Some("legacy"), &roots);
+    assert_eq!(json(&legacy_default), json(&legacy_explicit));
+    assert_eq!(json(&legacy_default)["rule_version"], "session-tree-analytics-v1");
+
+    let wide = fixture.tree_with_roots_and_view("tree-root", Some("scope-aware"), &[]);
+    assert!(wide.status.success(), "{}", combined(&wide));
+    let wide_report = json(&wide);
+    assert_eq!(wide_report["status"], "partial");
+    assert_eq!(wide_report["complete"], false);
+    assert_eq!(wide_report["totals"]["all"]["cost_usd"], 122.0);
+    assert_eq!(wide_report["reopen"]["status"], "verified");
+    assert!(
+        wide_report["exclusions"]["edge_counts_by_reason"]["unresolved"]["uncertain"]
+            .as_u64()
+            .unwrap()
+            >= 2
+    );
+    let unresolved: Vec<&Value> = wide_report["rejected_edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|edge| edge["reason"] == "unresolved")
+        .collect();
+    assert!(unresolved.len() >= 2);
+    for edge in unresolved {
+        assert_eq!(edge["impact"], "uncertain");
+        assert!(edge.get("parent_key").is_none());
+        assert!(edge["evidence"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item.get("flags").is_none()));
+    }
+}
+
+#[test]
+fn test_scope_aware_view_refuses_wrong_pins_and_stale_headers_or_turns() {
+    let wrong_fixture = TreeFixture::build("tree scope wrong pin");
+    let canary = wrong_fixture
+        .cli
+        .cwd
+        .join("fixture/roots/canary/canary.jsonl");
+    fs::write(&canary, "{not-json\n").expect("tamper only the out-of-scope canary");
+    let wrong = wrong_fixture.cli.run(&args(&[
+        "analytics",
+        "tree",
+        "--session",
+        "tree-root",
+        "--index",
+        &wrong_fixture.index,
+        "--generation",
+        "stale-generation",
+        "--omp-root",
+        &wrong_fixture.main_root,
+        "--view",
+        "scope-aware",
+        "--json",
+    ]));
+    assert_eq!(wrong.status.code(), Some(4));
+    assert_eq!(json(&wrong)["status"], "generation_mismatch");
+    assert!(wrong.stderr.is_empty());
+
+    let stale_header_fixture = TreeFixture::build("tree scope stale header");
+    let canary = stale_header_fixture
+        .cli
+        .cwd
+        .join("fixture/roots/canary/canary.jsonl");
+    let before = fs::read_to_string(&canary).unwrap();
+    let changed = before.replacen(
+        "\"parentSession\":\"tree-root\"",
+        "\"parentSession\":\"tree-absent-parent\"",
+        1,
+    );
+    assert_ne!(before, changed);
+    fs::write(&canary, changed).expect("change indexed parent header");
+    let stale_header = stale_header_fixture.tree_with_roots_and_view(
+        "tree-root",
+        Some("scope-aware"),
+        &[],
+    );
+    assert_eq!(stale_header.status.code(), Some(3));
+    assert_eq!(json(&stale_header)["status"], "stale");
+    assert!(json(&stale_header).get("totals").is_none());
+
+    let stale_turn_fixture = TreeFixture::build("tree scope stale turn");
+    let child = stale_turn_fixture
+        .cli
+        .cwd
+        .join("fixture/roots/main/tree-root/tree-child.jsonl");
+    let before = fs::read_to_string(&child).unwrap();
+    let changed = before.replacen("\"total\":1.0", "\"total\":9.0", 1);
+    assert_ne!(before, changed);
+    fs::write(&child, changed).expect("change an included turn");
+    let stale_turn = stale_turn_fixture.tree_with_roots_and_view(
+        "tree-root",
+        Some("scope-aware"),
+        &[stale_turn_fixture.main_root.clone()],
+    );
+    assert_eq!(stale_turn.status.code(), Some(3));
+    assert_eq!(json(&stale_turn)["status"], "stale");
+    assert!(json(&stale_turn).get("totals").is_none());
 }
 
 #[test]
@@ -457,6 +675,25 @@ fn test_analytics_tree_is_additive_to_legacy_analytics_and_address_reader() {
     );
     assert_eq!(new_reader["totals"]["all"]["cost_usd"], 23.0);
     assert_eq!(new_reader["index"]["pinned"], false);
+    let scope_reader = ok(
+        &fixture.cli,
+        &[
+            "analytics",
+            "tree",
+            "--session",
+            "tree-root",
+            "--index",
+            "old.ase.index",
+            "--omp-root",
+            &fixture.main_root,
+            "--view",
+            "scope-aware",
+            "--json",
+        ],
+    );
+    assert_eq!(scope_reader["rule_version"], "session-tree-analytics-v2");
+    assert_eq!(scope_reader["totals"]["all"]["cost_usd"], 23.0);
+    assert_eq!(scope_reader["index"]["pinned"], false);
 
     // Republishing the same roots moves the generation; an old pinned report
     // cannot be replayed against the new publication or its raw bytes.
@@ -520,4 +757,5 @@ fn test_analytics_tree_writes_the_same_report_to_out_file() {
     assert!(help.status.success());
     assert_eq!(help.stderr.len(), 0);
     assert!(String::from_utf8_lossy(&help.stdout).contains("ase analytics tree"));
+    assert!(String::from_utf8_lossy(&help.stdout).contains("--view legacy|scope-aware"));
 }

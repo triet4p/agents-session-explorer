@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added opt-in `ase analytics tree --view scope-aware` with a separate `session-tree-analytics-v2` report that distinguishes intentional scope exclusions and proven-disconnected components from unresolved edges; the default v1 report, other analytics output and index format remain unchanged.
+
 ## [0.12.0] - 2026-11-29
 
 ### Added

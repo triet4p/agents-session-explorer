@@ -108,3 +108,13 @@
 **Basis:** Explicit project-owner decision recorded 2026-11-27. Holder and year are taken from repository history: all commits are authored by Le Minh Triet in 2026. No other copyright holder is asserted.
 
 **Consequences:** README, CHANGELOG and current status documentation describe the MIT grant for the current tree while retaining the historical no-license facts for `v0.7.0`. Third-party notices continue to apply to bundled components.
+
+## [2026-12-01] Keep scope-aware tree status in a separate report version
+
+**Decision:** Keep `ase analytics tree` on its published `session-tree-analytics-v1` view by default and expose scope-aware status and exclusion semantics through the explicit `--view scope-aware` `session-tree-analytics-v2` view.
+
+**Alternatives considered:** Reinterpret `status` and `exclusions` in v1; add v2 semantics as unversioned fields to the existing strict-consumer payload; keep only v1 and omit scope-aware classification.
+
+**Reason:** V1 status/exclusion meanings are already documented and may be consumed strictly, while T1 requires filtered branches and proven-disconnected rejected components not to create false `partial` status. A separate view makes the semantic boundary explicit without weakening uncertainty for unresolved, unsupported, stale or potentially connected edges.
+
+**Consequences:** Existing callers retain the v1 default and must opt in to v2. The new view may aggregate unrelated index exclusions but must keep every unresolved classification conservative, use the same generation pin/reopen checks, and issue locators only for verified evidence. No index migration or schema change is needed.

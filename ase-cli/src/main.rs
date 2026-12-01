@@ -229,7 +229,8 @@ fn usage() {
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
                      [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics tree --session ID [--index FILE] [--generation G]\n\
-                     [--omp-root DIR]... [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
+                     [--omp-root DIR]... [--view legacy|scope-aware]\n\
+                     [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
          ase analytics reopen ROWS.jsonl [--index FILE] [--json]\n\
          ase fixture-analytics --out DIR\n\
                      (nominal stored cost, duration vs clock union, coverage;\n\

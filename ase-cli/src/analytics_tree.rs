@@ -28,19 +28,26 @@ use crate::journal_projection::parse_work_window;
 use crate::session_nav::declared_session_id;
 use crate::show::{parse_span, span_label, unique_session};
 
+#[path = "analytics_tree_scope.rs"]
+mod scope;
+
+use scope::{
+    scope_assessment, scope_aware_stale_sources, tree_edge_diagnostic, tree_report_view,
+    ScopeEdgeDiagnostic, TreeReportView, TREE_SCOPE_VERSION,
+};
+
 const TREE_ANALYTICS_USAGE: &str =
     "ase analytics tree --session ID [--index FILE] [--generation G] [--omp-root DIR]...\n\
-     [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
-     (opt-in: one pinned command returns the verified root, effective scope,\n\
-     scoped rows, leaf/all totals, duration vs shared clock union, coverage,\n\
-     exclusion reasons and generation-pinned evidence locators; no claim, task\n\
-     inference or join script; a wrong pin stops with generation_mismatch, exit 4)";
+     [--view legacy|scope-aware] [--start ISO --end ISO] [--out REPORT.json] [--json]\n\
+     (legacy keeps session-tree-analytics-v1; scope-aware selects v2 and separates\n\
+     intentional scope exclusions from uncertain edges; no claim, task inference\n\
+     or join script; a wrong pin stops with generation_mismatch, exit 4)";
 
 pub(crate) fn tree_usage() {
     crate::cli_output::outln!("{TREE_ANALYTICS_USAGE}");
 }
 
-fn evidence_ref(
+pub(super) fn evidence_ref(
     role: &str,
     key: &str,
     file_id: u32,
@@ -58,7 +65,7 @@ fn evidence_ref(
     }
 }
 
-fn bool_at(value: &Value, key: &str) -> bool {
+pub(super) fn bool_at(value: &Value, key: &str) -> bool {
     value.get(key).and_then(Value::as_bool).unwrap_or(false)
 }
 
@@ -256,6 +263,7 @@ pub fn run(args: &[String]) -> Result<()> {
         tree_usage();
         return Ok(());
     }
+    let report_view = tree_report_view(args)?;
     let scope = index_scope::load(args, "analytics tree")?;
     let indexed = index_scope::indexed_journals(&scope)?;
     let window = parse_work_window(args)?;
@@ -276,7 +284,8 @@ pub fn run(args: &[String]) -> Result<()> {
 
     let mut checked_sessions = Vec::new();
     let mut raws: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut stale_files: Vec<String> = Vec::new();
+    let mut stale_files: BTreeMap<String, String> = BTreeMap::new();
+    let mut scope_edges: Vec<ScopeEdgeDiagnostic> = Vec::new();
     let root_key = tree_session_key("omp", root_idx);
     let mut root_verified = false;
     let mut root_summary = json!({
@@ -339,7 +348,7 @@ pub fn run(args: &[String]) -> Result<()> {
             };
             projection = project_bytes(&options, &bytes)?;
             if let Err(error) = validate_work_projection(&scope.idx, &projection) {
-                stale_files.push(format!("{sid}:{error}"));
+                stale_files.insert(sid.clone(), format!("{sid}:{error}"));
             }
             raws.insert(sid.clone(), bytes.to_vec());
         } else {
@@ -401,6 +410,14 @@ pub fn run(args: &[String]) -> Result<()> {
                     &generation,
                     &in_scope,
                 )?;
+                if report_view == TreeReportView::ScopeAware {
+                    scope_edges.push(tree_edge_diagnostic(
+                        relation,
+                        &parent,
+                        &key,
+                        &generation,
+                    ));
+                }
                 tree_session = tree_session.with_parent(parent);
                 checks["parent"] = summary;
             }
@@ -410,11 +427,33 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         sessions.push(tree_session);
     }
-    if !stale_files.is_empty() {
-        stale_refusal(&index_label, &generation, &stale_files);
+    if report_view == TreeReportView::Legacy && !stale_files.is_empty() {
+        let files: Vec<String> = stale_files.values().cloned().collect();
+        stale_refusal(&index_label, &generation, &files);
     }
 
     let report = build_tree_report(&sessions, &root_key, &generation)?;
+    let assessment = (report_view == TreeReportView::ScopeAware)
+        .then(|| scope_assessment(&report, &sessions, &scope_edges));
+    if let Some(assessment) = &assessment {
+        if !stale_files.is_empty() {
+            let stale_sources = stale_files.keys().cloned().collect();
+            let affected = scope_aware_stale_sources(
+                &scope.idx,
+                &scope.store,
+                &sessions,
+                &stale_sources,
+                assessment,
+            )?;
+            if !affected.is_empty() {
+                let files: Vec<String> = affected
+                    .iter()
+                    .filter_map(|source| stale_files.get(source).cloned())
+                    .collect();
+                stale_refusal(&index_label, &generation, &files);
+            }
+        }
+    }
     // A second read of the same pinned sources catches any byte change between
     // projection and report; a wrong generation was already refused by load.
     let mut reopen_raws: BTreeMap<String, Vec<u8>> = BTreeMap::new();
@@ -424,20 +463,46 @@ pub fn run(args: &[String]) -> Result<()> {
         }
     }
     let reopen = reopen_tree(&sessions, &report, &reopen_raws, &generation);
-    let status = if reopen.status != "verified" {
-        "stale"
-    } else if !report.root.verified {
-        "root_unverified"
-    } else if !report.complete || !tree_reconciled(&report) {
-        "partial"
-    } else {
-        "verified"
+    if reopen.status != "verified" {
+        stale_refusal(&index_label, &generation, &reopen.errors);
+    }
+    let status = match report_view {
+        TreeReportView::Legacy => {
+            if !report.root.verified {
+                "root_unverified"
+            } else if !report.complete || !tree_reconciled(&report) {
+                "partial"
+            } else {
+                "verified"
+            }
+        }
+        TreeReportView::ScopeAware => {
+            if !report.root.verified {
+                "root_unverified"
+            } else if !assessment.as_ref().is_some_and(|view| view.complete) {
+                "partial"
+            } else {
+                "verified"
+            }
+        }
+    };
+    let complete = match report_view {
+        TreeReportView::Legacy => report.complete,
+        TreeReportView::ScopeAware => assessment.as_ref().is_some_and(|view| view.complete),
+    };
+    let completeness_reasons = match report_view {
+        TreeReportView::Legacy => report.completeness_reasons.clone(),
+        TreeReportView::ScopeAware => assessment
+            .as_ref()
+            .map(|view| view.completeness_reasons.clone())
+            .unwrap_or_default(),
     };
 
     let locators: Vec<Value> = report
         .evidence
         .header_refs
         .iter()
+        .filter(|item| item.verified)
         .filter_map(|item| {
             item.span.map(|span| {
                 let label = span_label(SpanRef {
@@ -457,50 +522,118 @@ pub fn run(args: &[String]) -> Result<()> {
             })
         })
         .collect();
-    let value = json!({
-        "command": "analytics tree",
-        "status": status,
-        "rule": TREE_RULE,
-        "rule_version": TREE_VERSION,
-        "generation": generation,
-        "index": {
-            "path": index_label,
-            "source": scope.report["source"],
-            "selection": scope.report["selection"],
-            "generation_basis": scope.report["generation_basis"],
-            "pinned": opt(args, "--generation").is_some()
-        },
-        "root": {
-            "session_id": root_id,
-            "session_key": root_key,
-            "verification": root_summary
-        },
-        "scope": indexed.report,
-        "window": report.window,
-        "basis": report.basis,
-        "complete": report.complete,
-        "completeness_reasons": report.completeness_reasons,
-        "totals": report.totals,
-        "period": report.period,
-        "reconciliation": report.reconciliation,
-        "rows": report.rows,
-        "exclusions": report.exclusions,
-        "rejected_edges": report.rejected_edges,
-        "contract": report.contract,
-        "evidence_locators": locators,
-        "turn_evidence_count": report.evidence.turns.len(),
-        "header_checks": checked_sessions,
-        "reopen": reopen
-    });
+    let value = match report_view {
+        TreeReportView::Legacy => json!({
+            "command": "analytics tree",
+            "status": status,
+            "rule": TREE_RULE,
+            "rule_version": TREE_VERSION,
+            "generation": generation,
+            "index": {
+                "path": index_label,
+                "source": scope.report["source"],
+                "selection": scope.report["selection"],
+                "generation_basis": scope.report["generation_basis"],
+                "pinned": opt(args, "--generation").is_some()
+            },
+            "root": {
+                "session_id": root_id,
+                "session_key": root_key,
+                "verification": root_summary
+            },
+            "scope": indexed.report,
+            "window": report.window,
+            "basis": report.basis,
+            "complete": report.complete,
+            "completeness_reasons": report.completeness_reasons,
+            "totals": report.totals,
+            "period": report.period,
+            "reconciliation": report.reconciliation,
+            "rows": report.rows,
+            "exclusions": report.exclusions,
+            "rejected_edges": report.rejected_edges,
+            "contract": report.contract,
+            "evidence_locators": locators,
+            "turn_evidence_count": report.evidence.turns.len(),
+            "header_checks": checked_sessions,
+            "reopen": reopen
+        }),
+        TreeReportView::ScopeAware => {
+            let assessment = assessment.as_ref().expect("scope-aware assessment");
+            let in_scope_sessions = sessions.iter().filter(|session| session.in_scope).count();
+            let out_of_scope_sessions = sessions.len() - in_scope_sessions;
+            json!({
+                "command": "analytics tree",
+                "status": status,
+                "rule": TREE_RULE,
+                "rule_version": TREE_SCOPE_VERSION,
+                "view": "scope-aware",
+                "generation": generation,
+                "index": {
+                    "path": index_label,
+                    "source": scope.report["source"],
+                    "selection": scope.report["selection"],
+                    "generation_basis": scope.report["generation_basis"],
+                    "pinned": opt(args, "--generation").is_some()
+                },
+                "root": {
+                    "session_id": root_id,
+                    "session_key": root_key,
+                    "verification": root_summary
+                },
+                "scope": {
+                    "index": indexed.report,
+                    "basis": "indexed_paths_and_explicit_filters",
+                    "narrowed": out_of_scope_sessions > 0,
+                    "effective_roots": scope.report["effective_roots"],
+                    "filter_roots": scope.report["filter_roots"],
+                    "sessions": {
+                        "indexed": sessions.len(),
+                        "in_scope": in_scope_sessions,
+                        "out_of_scope": out_of_scope_sessions,
+                        "excluded_by_reason": {
+                            "out_of_scope": out_of_scope_sessions
+                        }
+                    }
+                },
+                "window": report.window,
+                "basis": report.basis,
+                "complete": complete,
+                "completeness_reasons": completeness_reasons,
+                "totals": report.totals,
+                "period": report.period,
+                "reconciliation": report.reconciliation,
+                "rows": report.rows,
+                "exclusions": {
+                    "session_counts_by_reason": assessment.session_counts_by_reason,
+                    "edge_counts_by_reason": assessment.edge_counts_by_reason,
+                    "relevant_sessions": assessment.relevant_exclusions
+                },
+                "rejected_edges": assessment.relevant_edges,
+                "contract": {
+                    "consumer": &report.contract.consumer,
+                    "membership": &report.contract.membership,
+                    "leaf_rule": &report.contract.leaf_rule,
+                    "cost": &report.contract.cost,
+                    "duration_vs_clock": &report.contract.duration_vs_clock,
+                    "missing_value_policy": &report.contract.missing_value_policy,
+                    "scope": "the effective indexed scope is reported separately; filtered branches and components proven disconnected do not make this view partial, while unknown or relevant edges remain uncertain",
+                    "status": "verified requires a verified root, reopened totals, reconciliation, and no relevant or uncertain edge",
+                    "reopen": &report.contract.reopen
+                },
+                "evidence_locators": locators,
+                "turn_evidence_count": report.evidence.turns.len(),
+                "reopen": reopen
+            })
+        }
+    };
     if let Some(out) = opt(args, "--out") {
         let content = serde_json::to_vec_pretty(&value)
             .map_err(|e| err(format!("serialize tree report: {e}")))?;
         fs::write(&out, content).map_err(|e| err(format!("write tree report {out}: {e}")))?;
     }
     emit(&value, args);
-    if status == "stale" {
-        std::process::exit(3);
-    }
+    
     Ok(())
 }
 
