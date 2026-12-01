@@ -19,8 +19,8 @@
 ### Notes
 
 - Indexes from `v0.12.0` and earlier remain readable; the index schema/version is unchanged, and no migration or automatic reindex is performed.
-- This is a release candidate record only. `v0.13.0` has not been published; the release page is authoritative for publication state.
-- The existing Windows x64 binary is unsigned; verify SHA-256 before extraction and running. A hash match proves byte equality with the published reference, not who produced it. The `v0.13.0` binary, runtime and signature state have not yet been assessed.
+- The release page is authoritative for `v0.13.0` publication state and available assets; this changelog record makes no publication claim.
+- The published `v0.12.0` Windows x64 binary is unsigned; verify SHA-256 before extraction and running. A hash match proves byte equality with the published reference, not who produced it. This source record does not establish the `v0.13.0` binary's runtime or signature properties.
 
 ## [0.12.0] - 2026-11-29
 
