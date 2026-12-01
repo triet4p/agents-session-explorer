@@ -2,15 +2,15 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
-## Sprint 17 dự kiến
+## Sprint 17 đã phát hành
 
-**[Sprint 17 — Tổng quan dự án gọn và đọc bằng chứng có kiểm soát](sprint-plans/sprint-17.md) — chưa bắt đầu.** Hai báo cáo `v0.12.0` định hướng nhu cầu. `v0.13.0` là bản phát hành mục tiêu dự kiến, không phải cam kết hay quyền phát hành. Nghiệm thu chỉ trên fixture tổng hợp nhỏ và máy build Windows; không chạy lại corpus, không đặt gate hiệu năng định lượng.
+**[Sprint 17 — Tổng quan dự án gọn và đọc bằng chứng có kiểm soát](sprint-plans/sprint-17.md) — hoàn tất.** [`v0.13.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.0) phát hành từ commit `6d04b8be1720b25a61526a4920b7f83abbf259ed`; nghiệm thu trên fixture tổng hợp và máy build Windows, không chạy lại corpus thật.
 
-- [ ] Giao tổng quan recent/cost/failed/labels có đường mở lại bằng chứng, không in nội dung hay suy tiêu đề/task.
-- [ ] Tối ưu `analytics tree`; tách lọc phạm vi khỏi thiếu bằng chứng, giữ các cạnh liên quan chưa xác minh hiển thị.
-- [ ] Thêm giới hạn Unicode opt-in cho `show --content`, báo khi cắt và mở lại đầy đủ theo pin.
-- [ ] Thêm xử lý partial opt-in cho `work project` và `analytics project`: nhận hoặc bỏ trọn từng file, báo coverage/lý do, giữ mặc định fail-closed.
-- [ ] Review, đóng gói và đối chiếu asset Windows x64; chỉ thực thi sau khi hỏi quyền định tuyến role và quyền commit/push/tag/phát hành tương ứng. Xác minh worktree sạch sau release và đồng bộ tài liệu.
+- [x] Giao tổng quan recent/cost/failed/labels có đường mở lại bằng chứng, không in nội dung hay suy tiêu đề/task.
+- [x] Tối ưu `analytics tree`; tách lọc phạm vi khỏi thiếu bằng chứng, giữ các cạnh liên quan chưa xác minh hiển thị.
+- [x] Thêm giới hạn Unicode opt-in cho `show --content`, báo khi cắt và mở lại đầy đủ theo pin.
+- [x] Thêm xử lý partial opt-in cho `work project` và `analytics project`: nhận hoặc bỏ trọn từng file, báo coverage/lý do, giữ mặc định fail-closed.
+- [x] Đóng gói Windows x64, [review T7 PASS](../artifacts/sprint-17/reviews/ase-s17-t7-c1-r1.md) và [xác minh T8](../artifacts/sprint-17/ASE-S17-T8/summary-a2.md) trên tag và asset tải lại. Binary unsigned, cần `VCRUNTIME140.dll`; chưa kiểm máy sạch hoặc SmartScreen.
 
 ## Sprint 16 đã phát hành
 
