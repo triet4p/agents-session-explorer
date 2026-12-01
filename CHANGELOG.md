@@ -6,6 +6,9 @@
 
 - Added opt-in `ase analytics tree --view scope-aware` with a separate `session-tree-analytics-v2` report that distinguishes intentional scope exclusions and components excluded by the pinned candidate graph from unresolved edges; the default v1 report, other analytics output and index format remain unchanged.
 
+- Added opt-in `ase analytics project --summary` with a separate, bounded `project-analytics-summary-v1` view for recent sessions, nominal stored cost, supported failures and observed task labels. Ready locators retain the logical index and exact generation; the default project report is unchanged and the summary omits source paths and session text.
+
+
 ### Changed
 
 - Reduced raw reads for opt-in `ase analytics tree --view scope-aware`: pinned metadata narrows header checks to candidate edges and full-journal projection to the root plus descendants with verified edges; unresolved candidates remain conservative and the default v1 report is unchanged.

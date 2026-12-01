@@ -240,8 +240,10 @@ const WORK_DELTA_USAGE: &str = "ase work delta --task TOKEN [--project PROJECT] 
 const ANALYTICS_PROJECT_USAGE: &str =
     "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
      [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
-     (journals come from the index; recorded publication roots set the scope,\n\
-     --omp-root only narrows it; --layout selects a layout when evidence is mixed)";
+     ase analytics project --summary [--summary-limit N] [--index FILE] [--omp-root DIR]...\n\
+     [--start ISO --end ISO] [--layout collection|direct] [--json]\n\
+     (bounded summary omits source paths; default report stays unchanged)\n\
+     (journals come from the index; recorded publication roots set scope; --omp-root only narrows it)";
 const ANALYTICS_SESSION_USAGE: &str =
     "ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
      [--omp-root DIR] [--out ROW.json] [--json]";

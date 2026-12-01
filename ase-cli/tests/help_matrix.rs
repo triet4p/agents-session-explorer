@@ -71,6 +71,10 @@ fn cases() -> Vec<Case> {
         (&["analytics"], "ase analytics project"),
         (&["analytics", "project"], "ase analytics project [--index FILE]"),
         (
+            &["analytics", "project"],
+            "ase analytics project --summary [--summary-limit N]",
+        ),
+        (
             &["analytics", "session"],
             "ase analytics session (--session ID | --file N)",
         ),

@@ -18,6 +18,7 @@ mod chain;
 mod chain_root;
 mod analytics;
 mod analytics_fixture;
+mod analytics_summary;
 mod analytics_tree;
 mod audit;
 mod audit_fixture;
@@ -222,10 +223,11 @@ fn usage() {
                      [--omp-root DIR] [--out DELTA.json] [--before-out F] [--after-out F]\n\
                      (explicit attempts of one dispatch-confirmed project/task;\n\
                      task order by dispatch time, not by attempt label)\n\
-         ase analytics project [--index FILE] [--omp-root DIR] [--start ISO --end ISO]\n\
+         ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
                      [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
-                    (journals come from the index; recorded publication roots set the scope,\n\
-                    --omp-root only narrows it; --layout selects a layout when evidence is mixed)\n\
+         ase analytics project --summary [--summary-limit N] [--index FILE] [--omp-root DIR]...\n\
+                     [--start ISO --end ISO] [--layout collection|direct] [--json]\n\
+                    (bounded, source-path-free summary; default project report stays unchanged)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
                      [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics tree --session ID [--index FILE] [--generation G]\n\

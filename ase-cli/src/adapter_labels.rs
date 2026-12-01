@@ -171,12 +171,67 @@ fn validate_scope_files(
     Ok(())
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct LabelScan {
+    pub(crate) status: String,
+    pub(crate) reason: Option<String>,
+    pub(crate) occurrences: Vec<LabelOccurrence>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+}
+
 fn scan_labels(view: &dyn StockView, scope: LabelScope) -> Result<LabelArtifact> {
+    let scan = scan_selected_labels(view, &scope.file_ids);
+    Ok(LabelArtifact {
+        schema: LABEL_SCHEMA.to_string(),
+        adapter: "omp-stock".to_string(),
+        rule: LABEL_RULE.to_string(),
+        version: LABEL_VERSION.to_string(),
+        selector_version: SELECTOR_VERSION.to_string(),
+        generation: view.generation().to_string(),
+        provider: "omp".to_string(),
+        status: scan.status,
+        reason: scan.reason,
+        scope,
+        occurrences: scan.occurrences,
+        diagnostics: scan.diagnostics,
+    })
+}
+
+pub(crate) fn scan_project_labels(
+    index: &str,
+    generation: &str,
+    file_ids: &[u32],
+) -> Result<LabelScan> {
+    if file_ids.is_empty() {
+        return Ok(LabelScan {
+            status: "missing".to_string(),
+            reason: Some("no_supported_call_or_result_label_fields_in_scope".to_string()),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        });
+    }
+    let args = vec![
+        "--index".to_string(),
+        index.to_string(),
+        "--generation".to_string(),
+        generation.to_string(),
+        "--all".to_string(),
+    ];
+    let requested = require_generation(&args)?;
+    let view = adapter::label_view(&args, false)?;
+    if view.generation() != requested {
+        emit_generation_mismatch(&requested, view.generation(), &args);
+        std::process::exit(4);
+    }
+    Ok(scan_selected_labels(&view, file_ids))
+}
+
+fn scan_selected_labels(view: &dyn StockView, file_ids: &[u32]) -> LabelScan {
     let available: HashMap<u32, &ViewFile> =
         view.files().iter().map(|file| (file.id, file)).collect();
-    let mut selected = Vec::with_capacity(scope.file_ids.len());
+    let mut selected = Vec::with_capacity(file_ids.len());
     let mut diagnostics = Vec::new();
-    for id in &scope.file_ids {
+    for id in file_ids {
         match available.get(id) {
             Some(file) if file.provider.label() == "omp" => selected.push(*file),
             Some(_) => diagnostics.push(Diagnostic {
@@ -417,20 +472,12 @@ fn scan_labels(view: &dyn StockView, scope: LabelScope) -> Result<LabelArtifact>
     } else {
         None
     };
-    Ok(LabelArtifact {
-        schema: LABEL_SCHEMA.to_string(),
-        adapter: "omp-stock".to_string(),
-        rule: LABEL_RULE.to_string(),
-        version: LABEL_VERSION.to_string(),
-        selector_version: SELECTOR_VERSION.to_string(),
-        generation: view.generation().to_string(),
-        provider: "omp".to_string(),
+    LabelScan {
         status: status.to_string(),
         reason,
-        scope,
         occurrences,
         diagnostics,
-    })
+    }
 }
 
 fn filename_index(files: &[&ViewFile]) -> BTreeMap<String, Vec<u32>> {

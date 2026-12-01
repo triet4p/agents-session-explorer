@@ -530,6 +530,7 @@ runs, so rebuilding will not reproduce the release digest.
 | Search and evidence | `ase search` (JSON by default, `--text` for a metadata-only hit list), `ase search-tool` (tool-postings only, metadata-only output, no raw scan and no command execution), `ase open` (JSON by default, `--text` for a metadata-only reopen status), `ase show`, `ase shingle`, `ase verify` return metadata and reopen exact spans; `--content` is the only way to print source text, including one verified allowlisted tool field for a `tool-v1` selector. |
 | Navigation | `ase search --open-args` and `ase open --session-args` emit exact `open`/`show`/`resolve`/`work` flags for a verified block; `ase open --show-args` adds a generation-pinned `show --ordinal` window clamped to the hit's session, and `ase open --chain-args` adds a pinned `ase chain from-open` route. `ase chain` re-verifies the hit, reports the parent with reopened header evidence and only emits a parent route for one linked, verified target; its opt-in `--claims FILE` replays same-generation advisory OMP stock claims without changing membership. Locators keep the logical `--index FILE` and pin the generation; a republished path stops with `generation_mismatch` (exit `4`). |
 | Work and analytics | `ase work project\|session\|reopen\|compare\|delta` projects turns/episodes; `ase analytics` reports stored cost, duration and clock unions. `work project` and `analytics project` read journals only from the pinned index: recorded publication roots set the scope, `--omp-root` repeats to narrow it, and neither command falls back to `ASE_OMP_ROOT` or the home directory. Both recognize a collection tree (`<project>/<journal>.jsonl` plus children under `<project>/<journal-stem>/`) and a direct project (`<journal>.jsonl` at the root plus children under `<journal-stem>/`). |
+| Project summary | `ase analytics project --summary` returns a separate, bounded overview of recent sessions, nominal stored cost, supported active-leaf failures and observed task labels without source paths. The default report is unchanged; ready locators retain the logical `--index` and exact `--generation`. |
 | Session tree | `ase analytics tree --session ID [--index FILE] [--generation G] [--view legacy|scope-aware]` returns a pinned report; v1 remains the default and preserves its published output. In v2, pinned-index metadata only narrows candidate edges; raw headers are reopened before a link is used and full journals are projected only for the root and verified descendants. Disconnected components are counted without raw reads; uncertain edges remain conservative. |
 | Patterns | `ase motif`, `ase shingle`, and `ase adapter omp-stock` produce advisory, evidence-pinned claims; adapter `--limit` bounds parent journals, not claims, and adapter claims never write membership. |
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
@@ -618,6 +619,62 @@ key is one support unit: three attempts on two keys give `support.exact = 2`,
 not 3. An assigned resolver token is not a promise of a motif sample, and a
 marker, path, suffix, prompt or adapter claim cannot create membership. The
 identity contract is in [DATA_CONTRACTS.md](docs/DATA_CONTRACTS.md#task).
+
+## Project analytics summary (opt-in)
+
+`ase analytics project --summary` selects a separate `project-analytics-summary-v1`
+view; the default project report and detailed-row format stay unchanged. Each
+list is capped at five items by default. Use `--summary-limit N` (1–20) to choose
+one cap for all four lists; `ranked_count` (or `candidate_count` for labels), `shown`, `truncated` and `notice`
+make omitted entries explicit. Summary mode does not accept `--limit` or
+`--out`, which would narrow the result or write detailed rows.
+
+The recent-session list uses the verified session-header timestamp and is
+independent of the runtime window. Cost and failure lists use
+`message.timestamp` in the optional half-open `--start` / `--end` window.
+Cost is the producer-stored nominal USD amount across all branches: missing
+amounts remain missing and appear in coverage, while an observed zero remains
+rankable as zero. Failures are active-leaf assistant usage turns whose supported
+`message.stopReason` is `error`, `aborted` or `length`; `stop` and `toolUse` are
+completed, and other or missing outcomes are unknown. Text is never searched
+for failure terms.
+
+Label entries are observations from the structured task-call name and supported
+task-result label fields. Their occurrence ids, event, selector and generation
+preserve provenance; repeated strings remain separate occurrences. A filename
+candidate or ambiguous association does not create a child, role, identity or
+membership. Ready session locators require a unique, reverified header; label
+locators reopen the exact indexed file and occurrence, never a guessed child.
+Stale, ambiguous or unavailable session identities receive no session flags.
+Address-only indexes can still produce the summary but lack generation-pinned
+navigation and label observations.
+
+The summary omits source paths, titles, transcripts, prompts, tool arguments and
+tool-result text. It reads only the pinned index scope and never searches the
+filesystem, environment roots or home directory.
+
+```powershell
+$fixture = Join-Path ".\\.tmp" "project summary fixture"
+$runtime = Join-Path $fixture "runtime"
+$labels = Join-Path $fixture "labels"
+ase fixture-analytics --out $runtime
+ase fixture-adapter --out $labels
+$index = Join-Path $fixture "summary.ase.index"
+$publish = ase index --layer all `
+  --omp-root (Join-Path $runtime "omp") `
+  --omp-root (Join-Path $labels "omp") `
+  --index $index --json | ConvertFrom-Json
+$summary = ase analytics project --index $index `
+  --generation $publish.publication.generation `
+  --summary --summary-limit 5 --json | ConvertFrom-Json
+$summary.latest_sessions.items
+$summary.highest_cost_sessions.items
+$summary.failed_sessions.items
+$summary.subagent_labels.items
+```
+
+These fixtures are synthetic. A `navigation.flags` array is a command tail for
+`ase`; pass it unchanged to retain the logical index and exact generation.
 
 ## Session-tree analytics (opt-in)
 

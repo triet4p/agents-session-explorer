@@ -161,6 +161,9 @@ pub(crate) fn validate_work_projection(idx: &Index, projection: &JournalProjecti
             check(ev)?;
         }
     }
+    for turn in &projection.runtime {
+        check(&turn.evidence)?;
+    }
     Ok(())
 }
 

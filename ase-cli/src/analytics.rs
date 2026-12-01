@@ -34,9 +34,9 @@ pub(crate) fn analytics_usage() {
     outln!(
         "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
-         (journals come from the index; recorded publication roots set the scope,\n\
-         --omp-root only narrows it; --layout selects a layout when evidence is mixed,\n\
-         and no env/home source is read)\n\
+         ase analytics project --summary [--summary-limit N] [--index FILE] [--omp-root DIR]...\n\
+         [--start ISO --end ISO] [--layout collection|direct] [--json]\n\
+         (summary is bounded and omits source paths; the default project output is unchanged)\n\
          ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics tree --session ID [--index FILE] [--generation G]\n\
@@ -123,6 +123,21 @@ fn collect_analytics_files(
 
 
 fn cmd_analytics_project(args: &[String]) -> Result<()> {
+    let summary = has(args, "--summary");
+    let summary_limit = if summary {
+        if has(args, "--limit") {
+            return Err(err("--limit cannot be combined with --summary; use --summary-limit"));
+        }
+        if has(args, "--out") {
+            return Err(err("--out writes detailed rows and cannot be combined with --summary"));
+        }
+        Some(crate::analytics_summary::parse_limit(args)?)
+    } else {
+        if has(args, "--summary-limit") {
+            return Err(err("--summary-limit requires --summary"));
+        }
+        None
+    };
     let scope = index_scope::load(args, "analytics project")?;
     let indexed = index_scope::indexed_journals(&scope)?;
     let layout = layout_selection(&indexed, args)?;
@@ -164,6 +179,31 @@ fn cmd_analytics_project(args: &[String]) -> Result<()> {
             .map_err(|e| err(format!("serialize analytics report: {e}")))?;
         fs::write(&out, content).map_err(|e| err(format!("write analytics report {out}: {e}")))?;
     }
+    if let Some(summary_limit) = summary_limit {
+        let index_label = crate::index::index_path(args).to_string_lossy().into_owned();
+        let value = crate::analytics_summary::build(
+            &scope.idx,
+            &scope.store,
+            &scope.generation,
+            &index_label,
+            scope.report["source"].as_str() == Some("publication"),
+            &scope.report,
+            &indexed,
+            &layout,
+            &selected,
+            &selected.files,
+            &projected,
+            window,
+            summary_limit,
+            ok,
+        )?;
+        emit(&value, args);
+        if !ok {
+            std::process::exit(3);
+        }
+        return Ok(());
+    }
+
 
     let mut value = serde_json::to_value(&report)
         .map_err(|e| err(format!("render analytics report: {e}")))?;
