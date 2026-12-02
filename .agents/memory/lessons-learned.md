@@ -50,3 +50,13 @@
 **Fix / workaround:** Enable `serde_json`'s `float_roundtrip` feature for the CLI so parsing reproduces serializer-emitted `f64` values. Keep the digest check unchanged; it still rejects tampered reports.
 
 **Watch out for:** Reopen tests with only simple decimal floats can miss this failure. Use a synthetic aggregate such as `1.5777777777770001`, and check complete and partial reports plus tampering.
+
+## [2026-12-02] Tree fixture unit test counts one extra row
+
+**Symptom:** `test_oracle_children_keep_the_fixture_cost_shape` fails with 15 rows instead of 16.
+
+**Root cause:** The fixture has one header, one user message, eleven priced turns, one zero-cost turn and one missing-cost turn; the test expected an extra row and shifted the last three indices.
+
+**Fix / workaround:** Assert 15 rows and inspect `child-11`, zero cost and missing cost at indices 12, 13 and 14 respectively; leave the fixture and its cost oracle unchanged.
+
+**Watch out for:** Counting fixture metadata as an additional message when changing or validating synthetic tree fixtures.
