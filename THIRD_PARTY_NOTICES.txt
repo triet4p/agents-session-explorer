@@ -1,18 +1,18 @@
-THIRD-PARTY NOTICES — ASE 0.8.0 Windows x64
+THIRD-PARTY NOTICES — ASE 1.0.0 Windows x64 installer and embedded CLI
 
 1. Scope, provenance, and limits
 
-- Pinned source: https://github.com/triet4p/agents-session-explorer.git, tag v0.8.0.
-  Pinned Cargo.lock SHA-256: fe2cd76540bcd85bdcd5748ed4500de704fe732532a1adbddbc70b87b7af5661.
+- Pinned source: https://github.com/triet4p/agents-session-explorer.git, tag v1.0.0.
+  Pinned Cargo.lock SHA-256: 4e84b68ac0b5ad777a9ab7acd0c77f63acb89089901aa468b193021334d06861.
 - Component/license data were read from the exact versions resolved by that lockfile
   with `cargo metadata --offline --locked --format-version 1`, and from the LICENSE
   files shipped in those crate packages. No crate source, build output, personal
   path, session data or log content is copied into this package.
-- The lockfile contains 73 packages: 14 workspace crates (not third-party) and 59
+- The lockfile contains 74 packages: 15 workspace crates (not third-party) and 59
   third-party packages. All 59 are listed below exactly once. Crates marked
   "(build-time only)" are compiled for the build host or run as proc-macros; they are
-  not linked into `ase.exe`. Crates marked "(unused target)" are lockfile entries for
-  other platforms and are not part of the Windows x64 image.
+  not linked into the Windows x64 installer or `ase.exe`. Crates marked
+  "(unused target)" are lockfile entries for other platforms and are not in the image.
 - License choice: where a crate declares a choice including MIT, the MIT terms are
   elected for this build. The zstd Rust crates are BSD-3-Clause; zstd-sys also
   covers Zstandard C code under BSD-3-Clause and legacy decoders under BSD-2-Clause.
@@ -20,13 +20,14 @@ THIRD-PARTY NOTICES — ASE 0.8.0 Windows x64
   compiled by the `bundled` feature of rusqlite/libsqlite3-sys are public domain;
   their Rust bindings use MIT terms reproduced below.
 - Rust toolchain libraries are MIT OR Apache-2.0; both texts are included for
-  completeness. No VC++ redistributable binary is in the archive: VCRUNTIME140.dll
-  is a separately installed Microsoft prerequisite and its license is not bundled.
+  completeness. The `v1.0.0` build statically links the Microsoft C runtime; the
+  installer does not install or modify a shared VC++ runtime.
 - Project terms: the pinned source tree contains an MIT `LICENSE` file
   (Copyright (c) 2026 Le Minh Triet), and every workspace Cargo manifest declares
-  `license = "MIT"` through the workspace. That MIT grant covers the ASE source and
-  the `ase.exe` in this archive; the complete text is in the packaged `LICENSE`.
-  This document records third-party terms only and does not change the project grant.
+  `license = "MIT"` through the workspace. That MIT grant covers the ASE source,
+  the `ase-installer.exe` and the embedded `ase.exe`; the complete text is packaged
+  in the installer and copied into the managed installation. This document records
+  third-party terms only and does not change the project grant.
 
 2. Third-party components in the pinned lockfile (name / version / declared license / attribution)
 

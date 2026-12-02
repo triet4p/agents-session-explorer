@@ -19,85 +19,83 @@ analysis, evidence-bundle export/verify, and the optional offline `judge` layer 
 reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 `ase llm` are the only model-related commands, and they are explicit opt-in.
 
-## Download (Windows x64)
+## Download and install (Windows x64)
 
-* Release information: [`v0.13.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1). The versioned release page is authoritative for release details and available assets.
-* Earlier releases: [`v0.13.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.0), [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0), [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
+The `v1.0.0` release uses one signed-or-unsigned-status-disclosed Windows x64
+installer asset, `ase-1.0.0-win-x64.exe`, plus `SHA256SUMS.txt`. The release page
+is authoritative for the version and available assets. Earlier ZIP releases,
+including [`v0.13.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1),
+remain unchanged on their own pages and retain their historical extraction
+instructions.
 
-| Asset | Contents |
-|---|---|
-| [`ase-0.13.1-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.1/ase-0.13.1-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
-| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.1/SHA256SUMS.txt) | SHA-256 of the archive and its members |
-
-Use the version-matched archive and checksum from the
-[v0.13.1 release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1).
-Verify the archive SHA-256 before extraction; a matching digest proves byte
-equality with the referenced bytes, not publisher identity. The earlier `v0.10.1`,
-`v0.10.0` and `v0.7.0` archives remain on their own release pages; `v0.7.0`
-predates the project `LICENSE` and the `--text` modes.
-
-The fix changes JSON float parsing, not the report schema, serialization or
-digest validation. Existing `v0.13.0` analytics batch reports are expected to
-remain readable without migration: synthetic complete and partial reports
-reopened successfully, but no stored real report was opened. The index schema
-and version are unchanged. Runtime requirements and unsigned-status information
-below are scoped to the published `v0.12.0` binary.
-
-Requirements:
-
-- Windows 10 or 11, x64. This is the tested platform boundary; Windows Server,
-  Windows 10, ARM64 and 32-bit Windows were not tested.
-- Microsoft Visual C++ 2015–2022 Redistributable (x64), which provides
-  `VCRUNTIME140.dll`. It is not bundled in the archive. Install it from Microsoft's
-  official `https://aka.ms/vc14/vc_redist.x64.exe` page if `ase.exe` fails to start.
-- No Rust, Cargo, Git, Visual Studio, Windows SDK or source checkout is needed to
-  run the binary.
-
-**The published `v0.12.0` binary is unsigned.** Windows SmartScreen may warn on
-first run. If it does, do not disable or bypass the protection; verify the
-SHA-256 first, and decide for yourself whether your policy allows an unsigned
-build. A hash match proves only that the bytes equal the published reference,
-not who produced them.
-
-### Verify, extract and run
+Download both files from the
+[`v1.0.0` release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v1.0.0).
+Verify the installer before running it:
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\ase-0.13.1-windows-x64.zip'
-$sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets from the v0.13.1 release page
-
-$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.13.1-windows-x64.zip').Line -split '\s+')[0]
-$actual   = ((certutil -hashfile $zip SHA256)[1] -replace ' ', '').ToLowerInvariant()
-if ($actual -ne $expected.ToLowerInvariant()) {
-    throw "STOP: archive SHA-256 mismatch. Do not extract or run."
-}
-
-$dest = Join-Path $HOME 'ase-0.13.1'
-New-Item -ItemType Directory -Path $dest | Out-Null
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zipFile = [System.IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    foreach ($entry in $zipFile.Entries) {
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile(
-            $entry, (Join-Path $dest $entry.FullName), $false)
-    }
-}
-finally { $zipFile.Dispose() }
-
-$ase  = Join-Path $dest 'ase.exe'
-& $ase --help
-if ($LASTEXITCODE -ne 0) { throw 'ase --help failed' }
-& $ase --version   # expect 0.13.1
+$installer = Join-Path $HOME 'Downloads\ase-1.0.0-win-x64.exe'
+$sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'
+$expectedLine = Get-Content -LiteralPath $sums |
+    Where-Object { $_ -match '^\s*[0-9a-fA-F]{64}\s+ase-1\.0\.0-win-x64\.exe\s*$' }
+if (@($expectedLine).Count -ne 1) { throw 'STOP: expected exactly one installer checksum.' }
+$expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
+$actual = ((certutil -hashfile $installer SHA256)[1] -replace ' ', '').ToLowerInvariant()
+if ($actual -ne $expected) { throw 'STOP: installer SHA-256 mismatch. Do not run it.' }
+& $installer
+if ($LASTEXITCODE -ne 0) { throw 'Installer failed or UAC was declined.' }
 ```
 
-There is no installer: extraction creates or changes nothing outside the destination
-directory, and `ase` does not modify `PATH`, the registry or a service. The snippet
-uses the .NET ZIP API because `Expand-Archive` fails on some Windows PowerShell 5.1
-builds; it performs the same fresh-directory extraction with no overwrite. To remove
-it, delete that directory and any index directory you created; see
-[Uninstall](#uninstall).
+The installer requests machine-wide administrator approval through Windows
+User Account Control (UAC). If UAC is declined, it makes no installation or
+PATH changes. It installs under Program Files, adds its directory to the
+**system** PATH, and registers its version for upgrade/uninstall. It never
+installs skills as administrator; run `ase skills install` later from the
+project directory where the skills should live. A successful install affects
+new processes only. Open a new PowerShell window and verify:
 
-`certutil -hashfile` is used because it ships with Windows and does not depend on
-optional PowerShell modules. Compare the digest before extracting anything.
+```powershell
+(Get-Command ase).Source
+ase --version # expect 1.0.0
+```
+
+If `ase` is already available from another executable or a PATH directory
+conflict prevents an unambiguous resolution, the installer reports the conflict
+instead of removing or replacing an unrelated installation. Re-run the same
+version installer to repair/reinstall or upgrade only an installer-managed copy.
+The installer is self-contained; Rust, Cargo, Git, a source checkout, network
+access, and the Visual C++ Redistributable are not required by the packaged
+build. Windows 10/11 x64 is the tested platform boundary; other Windows
+versions and architectures are not claimed.
+
+The release installer and its embedded CLI are unsigned unless the release
+records a verified signature. Windows SmartScreen, Defender, or organization
+policy may warn or block unsigned files. Do not disable or bypass protection.
+A matching SHA-256 proves byte equality with the published reference, not
+publisher identity or SmartScreen reputation.
+
+### Uninstall
+
+Download the version-matched installer again, verify its SHA-256 as above, and
+run it with the `uninstall` argument:
+
+```powershell
+& $installer uninstall
+```
+
+Uninstall removes only the installer-owned binary, registration and system PATH
+entry. It does not remove indexes, journals, user configuration, project skills
+or runtime files shared with other applications. If Windows reports that an
+installer-owned file is in use, the transaction restores the managed installation;
+close ASE processes and retry. Uninstalling repeatedly is safe and does not delete
+unrelated PATH entries.
+
+### Historical ZIP releases
+
+The `v0.13.1` release used a ZIP, not this installer. That version's
+[release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1)
+and archived README remain authoritative for its checksum, extraction,
+runtime prerequisite and removal steps. The `v0.13.1` ZIP has not been changed
+or replaced by this section.
 
 ## Quick start
 

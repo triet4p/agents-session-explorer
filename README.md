@@ -4,13 +4,28 @@
 
 ## Get `ase` for Windows
 
-Use the version-matched Windows x64 ZIP and `SHA256SUMS.txt` linked from the [latest release page](https://github.com/triet4p/agents-session-explorer/releases/latest). The release page is authoritative for the version, available assets and that version's runtime and platform notes; do not infer those properties for one release from another. Verify the archive digest before extracting or running it. A matching SHA-256 proves byte equality with the published reference, not publisher identity.
+For `v1.0.0`, download `ase-1.0.0-win-x64.exe` and `SHA256SUMS.txt` from the
+[versioned release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v1.0.0).
+Before running the installer, compare its SHA-256 with the checksum file using
+`certutil -hashfile <installer> SHA256`. A mismatch means stop: do not run the
+installer. A matching hash proves byte equality with the published reference,
+not publisher identity. The installer is unsigned; Windows SmartScreen or
+organization policy may warn or block it. Do not disable or bypass Windows
+protection.
 
-For the published `v0.13.1` archive, follow its [version-specific README](https://github.com/triet4p/agents-session-explorer/blob/v0.13.1/README.md) for the verified download, checksum, extraction, runtime and removal instructions. The archive contains its own README and does not contain this repository's `docs/` directory; that old release asset is unchanged. Source builds and extended usage are in the [user guide](docs/USER_GUIDE.md).
+The installer requests machine-wide administrator approval through Windows UAC,
+installs the executable under Program Files, and adds its directory to the
+system PATH. Open a **new** PowerShell window after approval and check
+`Get-Command ase` and `ase --version`; existing shells are not updated. Windows
+10/11 x64 is the tested platform boundary. The `v1.0.0` installer embeds the
+CLI and all six Agent Skills and needs no Rust, Cargo, checkout or network to
+install. See the [user guide](docs/USER_GUIDE.md) for install, upgrade,
+uninstall, runtime and verification details. Earlier ZIP releases remain on
+their version-specific release pages and are unchanged.
 
 ## Quick start
 
-This PowerShell example writes only into a new fixture and index directory under the current directory. It names both source roots and the index explicitly, so it does not scan your real session directories. Set `$ase` to the path of the extracted `ase.exe` first.
+This PowerShell example writes only into a new fixture and index directory under the current directory. It names both source roots and the index explicitly, so it does not scan your real session directories. Run it in a new PowerShell window after installing `ase`.
 
 ```powershell
 $work    = Join-Path $PWD 'ase-quickstart'
@@ -19,23 +34,25 @@ $index   = Join-Path $work 'ase.index'
 if (Test-Path -LiteralPath $work) { throw "Choose a fresh directory; $work already exists." }
 New-Item -ItemType Directory -Path $work | Out-Null
 
-& $ase fixture --out $fixture
+ase fixture --out $fixture
 if ($LASTEXITCODE -ne 0) { throw 'fixture creation failed' }
 
-$published = & $ase index --layer all `
+ase index --layer all `
     --omp-root (Join-Path $fixture 'omp') `
     --codex-root (Join-Path $fixture 'codex') `
-    --index $index --json | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or $published.publication.status -ne 'ready' -or $published.files -ne 3) {
+    --index $index
+if ($LASTEXITCODE -ne 0) { throw 'fixture index failed' }
+$published = Get-Content -LiteralPath "$index.pub.json" -Raw | ConvertFrom-Json
+if ($published.status -ne 'ready' -or $published.counts.files -ne 3) {
     throw 'fixture index was not ready with the expected files'
 }
 
-$search = & $ase search 'SYNTHETIC USER TOKEN' --index $index --json --open-args | ConvertFrom-Json
+$search = ase search 'SYNTHETIC USER TOKEN' --index $index --json --open-args | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $search.hits.Count -eq 0) { throw 'fixture search returned no hit' }
 $hit = $search.hits[0]
 
 # Reuse this hit's flags: they pin the same --index and generation as the search.
-$opened = & $ase open @($hit.open_args.flags) --json | ConvertFrom-Json
+$opened = ase open @($hit.open_args.flags) --json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or
     $opened.status -ne 'verified_against_index_snapshot' -or
     $opened.generation -ne $search.generation -or

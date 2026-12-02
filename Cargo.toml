@@ -1,8 +1,8 @@
 [workspace]
-members = ["ase-core", "ase-ingest", "ase-index", "ase-cli", "ase-postings", "ase-naming", "ase-delegation", "ase-markers", "ase-task", "ase-motif", "ase-adapter-omp-stock", "ase-work", "ase-judge", "ase-llm"]
+members = ["ase-core", "ase-ingest", "ase-index", "ase-cli", "ase-postings", "ase-naming", "ase-delegation", "ase-markers", "ase-task", "ase-motif", "ase-adapter-omp-stock", "ase-work", "ase-judge", "ase-llm", "ase-installer"]
 resolver = "2"
 
 [workspace.package]
-version = "0.13.1"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
