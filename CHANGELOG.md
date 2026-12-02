@@ -4,7 +4,8 @@
 
 ### Added
 
-- Added `ase skills install`, which writes the bundled Agent Skill to `.agents/skills/ase-session-evidence` below the current working directory. The payload is embedded in `ase.exe`, so no checkout, home directory, profile, session, index, or network is read. Reinstalling identical files reports `already_installed` without rewriting; edited, missing, extra, mis-typed, case-conflicting, or reparse-point destinations fail with a nonzero exit and are left unchanged. See [docs/AGENT_SKILLS.md](docs/AGENT_SKILLS.md).
+- Added six bundled Agent Skills for evidence lookup, work tracing, scope reporting, pattern cohorts, evidence sharing, and a complete CLI command map. `ase skills install` writes the whole set below `<cwd>/.agents/skills`, reports the set and each skill as installed, upgraded, already installed, or removed (`--json` included), and reads no checkout, home directory, profile, session, index, or network. Identical bytes are a no-op. A known earlier install upgrades in place after every owned file is verified by size and SHA-256: obsolete bundled files and skills are removed, while user skills, edited or extra files, case conflicts, wrong path types, reparse points, and unverifiable directories are left untouched with a nonzero exit before any write. A mid-run error restores the previous owned directories. See [docs/AGENT_SKILLS.md](docs/AGENT_SKILLS.md).
+- Added `ase-all-description`, which maps every installed CLI entry — root, groups, nested groups, leaves, `--help`/`-h`, `--version`, fixtures, benchmarks, `judge`, `llm`, and `skills install` — to its purpose, when to use it, a minimal call, inputs and outputs, and its scope or side effects.
 - Added a one-line description for every command in root and group help, plus the same summary at the top of each command's own help, including `skills` and previously undocumented fixture help.
 
 ### Changed

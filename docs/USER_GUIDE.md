@@ -578,7 +578,7 @@ scope and options. The main areas are:
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
 | Optional model layer | `ase judge`, `ase llm` run offline evaluation against a local runner or an explicitly configured API profile. |
 | Fixtures | `ase fixture`, `ase fixture-*` write synthetic journals for every layer; they contain no real transcript text. |
-| Agent skills | `ase skills install` writes the embedded Agent Skill to `.agents/skills/ase-session-evidence` under the current directory. The payload is embedded in the executable, reinstall is a no-op, and existing or conflicting data is refused rather than overwritten. See [Agent skills](AGENT_SKILLS.md). |
+| Agent skills | `ase skills install` writes the embedded skill set (`ase-session-evidence`, `ase-work-trace`, `ase-scope-reporting`, `ase-pattern-cohort`, `ase-evidence-sharing`, `ase-all-description`) below `.agents/skills` in the current directory. The payload is embedded, reinstall is a no-op, a known earlier install upgrades in place, and user, edited, case-conflicting, or unverifiable data is refused rather than overwritten. See [Agent skills](AGENT_SKILLS.md). |
 
 Run any subcommand with `--help` for its exact flags, for example
 `ase work --help` or `ase judge --help`.
@@ -938,21 +938,25 @@ is required to reopen its evidence.
 
 ## Agent skills
 
-The executable carries one Agent Skills package for agents that query an
-`ase` index. Install it from the project directory where the agent should find
-it:
+The executable carries a set of Agent Skills packages for agents that query an
+`ase` index. They cover evidence lookup, work tracing, scope reporting, pattern
+cohorts, evidence sharing, and a complete CLI command map. Install them from
+the project directory where the agent should find them:
 
 ```text
 ase skills install
 ```
 
-It writes only `.agents/skills/ase-session-evidence` below the current working
-directory; no parent repository, home directory, profile, session, index or
-network is read. Re-running against the same payload reports
-`already_installed` and writes nothing. Existing edited files, extra entries,
-type and case conflicts, and symlink/junction destinations fail with a nonzero
-exit and are left untouched. See [Agent skills](AGENT_SKILLS.md) for the
-discovery caveat, removal steps and path rules.
+It writes only `.agents/skills/<name>` below the current working directory; no
+parent repository, home directory, profile, session, index or network is read.
+Re-running against the same payload reports `already_installed` and writes
+nothing. A recognized earlier install upgrades in place only when every owned
+file matches a known release; obsolete bundled files and skills are removed.
+User skills, edited files, extra entries, type and case conflicts, unverifiable
+directories, and symlink/junction destinations fail with a nonzero exit before
+any write and are left untouched. `--json` reports the whole set and each
+skill. See [Agent skills](AGENT_SKILLS.md) for the discovery caveat, upgrade
+rules, removal steps and path rules.
 
 ## Safety and privacy defaults
 
