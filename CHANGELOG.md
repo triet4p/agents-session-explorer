@@ -7,10 +7,16 @@
 - Added six bundled Agent Skills for evidence lookup, work tracing, scope reporting, pattern cohorts, evidence sharing, and a complete CLI command map. `ase skills install` writes the whole set below `<cwd>/.agents/skills`, reports the set and each skill as installed, upgraded, already installed, or removed (`--json` included), and reads no checkout, home directory, profile, session, index, or network. Identical bytes are a no-op. A known earlier install upgrades in place after every owned file is verified by size and SHA-256: obsolete bundled files and skills are removed, while user skills, edited or extra files, case conflicts, wrong path types, reparse points, and unverifiable directories are left untouched with a nonzero exit before any write. A mid-run error restores the previous owned directories. See [docs/AGENT_SKILLS.md](docs/AGENT_SKILLS.md).
 - Added `ase-all-description`, which maps every installed CLI entry — root, groups, nested groups, leaves, `--help`/`-h`, `--version`, fixtures, benchmarks, `judge`, `llm`, and `skills install` — to its purpose, when to use it, a minimal call, inputs and outputs, and its scope or side effects.
 - Added a one-line description for every command in root and group help, plus the same summary at the top of each command's own help, including `skills` and previously undocumented fixture help.
+- Added the single-file Windows x64 installer `ase-1.0.0-win-x64.exe`. It installs the self-contained CLI and six bundled Agent Skills, requests UAC approval for a machine-wide installation and system PATH entry, and registers a managed upgrade/uninstall lifecycle. Existing uninstall registrations are changed or removed only when their recorded install location matches this installation; a conflicting registration is left untouched. `SHA256SUMS.txt` lets users check the installer bytes before running; a digest does not authenticate its publisher.
 
 ### Changed
 
 - `ase --help` now lists the command tree with short descriptions instead of printing every synopsis. Each group lists its own commands; `ase <command> --help` keeps the full grammar and scope notes. Documented options now match the parser for `bench-search` (`--favour`), `work project`/`analytics project` (`--skip-stale-files` with `--batch-report`), `work reopen`/`analytics reopen` (batch reports), and session `--index`/`--json`. No parser, flag, default, schema, data output, or exit code changed.
+- Updated the workspace and CLI version to `1.0.0` for the Windows installer distribution; historical ZIP releases are unchanged.
+
+### Fixed
+
+- Declining the installer’s Windows UAC request now returns a nonzero exit code instead of appearing successful.
 
 ## [0.13.1] - 2026-12-02
 
