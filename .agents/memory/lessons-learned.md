@@ -40,3 +40,13 @@
 **Fix / workaround:** Use version-matched release links and a statement that the release page is authoritative, so README instructions stay true before and after publication. Update plan/sprint statuses from the T11 review PASS and T12 publish summary, and never describe the next patch snapshot as published until its own release evidence exists.
 
 **Watch out for:** Any release candidate prepared before cutover: do not leave "not live yet", "latest published", or unchecked task statuses in product docs, and do not let a later version bump silently inherit the previous version's publication claim.
+
+## [2026-12-02] Batch report digest changes on float reparse
+
+**Symptom:** `analytics reopen` rejected a freshly written complete or partial batch report with `digest mismatch`; the same report could be reopened when its metrics did not contain a parser-sensitive float.
+
+**Root cause:** The batch digest is computed from compact `serde_json::Value` serialization, then reopen parses the report back into `Value` and serializes it again. With `serde_json`'s default float parser, some decimal `f64` representations do not round-trip to the same value, changing the bytes covered by the digest.
+
+**Fix / workaround:** Enable `serde_json`'s `float_roundtrip` feature for the CLI so parsing reproduces serializer-emitted `f64` values. Keep the digest check unchanged; it still rejects tampered reports.
+
+**Watch out for:** Reopen tests with only simple decimal floats can miss this failure. Use a synthetic aggregate such as `1.5777777777770001`, and check complete and partial reports plus tampering.
