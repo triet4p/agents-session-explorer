@@ -15,24 +15,27 @@ reuse the same reopenable evidence. No query path calls a model. `ase judge` and
 
 ## Download (Windows x64)
 
-* Release version: [`v0.13.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.0). The release page is authoritative for publication state and available assets.
-* Earlier published releases: [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0), [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
+* Release information: [`v0.13.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1). The versioned release page is authoritative for release details and available assets.
+* Earlier releases: [`v0.13.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.0), [`v0.12.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.12.0), [`v0.11.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.11.0), [`v0.10.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.1) (documentation and version-metadata patch) and [`v0.10.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.10.0), with `ase-0.10.0-windows-x64.zip`; none contains this snapshot's behavior changes.
 
 | Asset | Contents |
 |---|---|
-| [`ase-0.13.0-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.0/ase-0.13.0-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
-| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.0/SHA256SUMS.txt) | SHA-256 of the archive and its members |
+| [`ase-0.13.1-windows-x64.zip`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.1/ase-0.13.1-windows-x64.zip) | `ase.exe`, `README.md`, `LICENSE`, `THIRD_PARTY_NOTICES.txt` |
+| [`SHA256SUMS.txt`](https://github.com/triet4p/agents-session-explorer/releases/download/v0.13.1/SHA256SUMS.txt) | SHA-256 of the archive and its members |
 
-For `v0.13.0`, use the version-matched archive and checksum only when they are
-listed on the [versioned release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.0).
-Verify the archive SHA-256 before extraction instead of inferring trust from a
-link. The earlier `v0.10.1`, `v0.10.0` and `v0.7.0` archives remain on their own
-release pages; `v0.7.0` predates the project `LICENSE` and the `--text` modes.
+Use the version-matched archive and checksum from the
+[v0.13.1 release page](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1).
+Verify the archive SHA-256 before extraction; a matching digest proves byte
+equality with the referenced bytes, not publisher identity. The earlier `v0.10.1`,
+`v0.10.0` and `v0.7.0` archives remain on their own release pages; `v0.7.0`
+predates the project `LICENSE` and the `--text` modes.
 
-Version `0.13.0` keeps the existing index schema and version; indexes from
-`v0.12.0` and earlier remain readable without migration or automatic reindexing.
-The runtime requirements and unsigned-status statements below describe the
-published `v0.12.0` binary only; they are not an assessment of `v0.13.0`.
+The fix changes JSON float parsing, not the report schema, serialization or
+digest validation. Existing `v0.13.0` analytics batch reports are expected to
+remain readable without migration: synthetic complete and partial reports
+reopened successfully, but no stored real report was opened. The index schema
+and version are unchanged. Runtime requirements and unsigned-status information
+below are scoped to the published `v0.12.0` binary.
 
 Requirements:
 
@@ -53,16 +56,16 @@ not who produced them.
 ### Verify, extract and run
 
 ```powershell
-$zip = Join-Path $HOME 'Downloads\ase-0.13.0-windows-x64.zip'
-$sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets from the v0.13.0 release page when listed
+$zip = Join-Path $HOME 'Downloads\ase-0.13.1-windows-x64.zip'
+$sums = Join-Path $HOME 'Downloads\SHA256SUMS.txt'   # download both assets from the v0.13.1 release page
 
-$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.13.0-windows-x64.zip').Line -split '\s+')[0]
+$expected = ((Get-Content -LiteralPath $sums | Select-String 'ase-0.13.1-windows-x64.zip').Line -split '\s+')[0]
 $actual   = ((certutil -hashfile $zip SHA256)[1] -replace ' ', '').ToLowerInvariant()
 if ($actual -ne $expected.ToLowerInvariant()) {
     throw "STOP: archive SHA-256 mismatch. Do not extract or run."
 }
 
-$dest = Join-Path $HOME 'ase-0.13.0'
+$dest = Join-Path $HOME 'ase-0.13.1'
 New-Item -ItemType Directory -Path $dest | Out-Null
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipFile = [System.IO.Compression.ZipFile]::OpenRead($zip)
@@ -77,7 +80,7 @@ finally { $zipFile.Dispose() }
 $ase  = Join-Path $dest 'ase.exe'
 & $ase --help
 if ($LASTEXITCODE -ne 0) { throw 'ase --help failed' }
-& $ase --version   # expect 0.13.0
+& $ase --version   # expect 0.13.1
 ```
 
 There is no installer: extraction creates or changes nothing outside the destination

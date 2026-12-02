@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-02
+
+### Fixed
+
+- Fixed false `digest mismatch` failures when reopening analytics batch reports containing floating-point values that the JSON parser previously reconstructed differently. The report schema and digest validation remain unchanged; synthetic tests cover complete and partial analytics reports. Existing `v0.13.0` reports are expected to remain readable without migration, but no real stored reports were opened.
+
 ## [0.13.0] - 2026-12-02
 
 ### Added
