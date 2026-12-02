@@ -49,15 +49,16 @@ impl Fixture {
     }
 
     fn standard_journals(&self) {
-        self.write_journal(&self.source.join("alpha.jsonl"), "batch-alpha", 1, 1.25, 10.0, 1_000);
-        self.write_journal(&self.source.join("beta.jsonl"), "batch-beta", 20, 2.25, 20.0, 50_000);
-        self.write_journal(&self.source.join("gamma.jsonl"), "batch-gamma", 1, 3.25, 30.0, 1_050);
+        self.write_journal(&self.source.join("alpha.jsonl"), "batch-alpha", 1, 1.25, 10.0, 5.0, 1_000);
+        self.write_journal(&self.source.join("beta.jsonl"), "batch-beta", 20, 2.25, 20.0, 5.0, 50_000);
+        self.write_journal(&self.source.join("gamma.jsonl"), "batch-gamma", 1, 3.25, 30.0, 5.0, 1_050);
         self.write_journal(
             &self.outside.join("outside.jsonl"),
             "batch-outside",
             1,
             99.0,
             99.0,
+            5.0,
             99_000,
         );
         let outside = self.outside.join("outside.jsonl");
@@ -73,6 +74,7 @@ impl Fixture {
         turns: usize,
         cost: f64,
         duration: f64,
+        ttft: f64,
         clock_start: i64,
     ) {
         let mut text = String::new();
@@ -113,7 +115,7 @@ impl Fixture {
                         "timestamp": start,
                         "completedAt": start + 100,
                         "duration": duration,
-                        "ttft": 5.0,
+                        "ttft": ttft,
                         "model": "synthetic-model",
                         "stopReason": "stop",
                         "usage": {"cost": {"total": cost}, "totalTokens": 2}
@@ -482,6 +484,88 @@ fn project_batches_keep_complete_and_partial_reports_atomic_and_reopenable() {
 }
 
 #[test]
+fn precision_batch_reports_reopen_and_reject_tampering() {
+    let fixture = Fixture::new("precision");
+    for (name, session, turns, cost, duration, ttft, clock_start) in [
+        ("alpha.jsonl", "precision-alpha", 1, 1.0, 1234.567, 123.456, 1_000),
+        ("beta.jsonl", "precision-beta", 1, 0.5777777777770001, 2345.678, 234.567, 5_000),
+        ("gamma.jsonl", "precision-gamma", 0, 0.0, 0.0, 0.0, 9_000),
+    ] {
+        fixture.write_journal(
+            &fixture.source.join(name),
+            session,
+            turns,
+            cost,
+            duration,
+            ttft,
+            clock_start,
+        );
+    }
+    let (_, generation) = fixture.publish();
+    let complete_work = fixture.root.join("complete-work.batch.json");
+    let complete_analytics = fixture.root.join("complete-analytics.batch.json");
+    for (project, reopen, report) in [
+        ("work project", "work reopen", &complete_work),
+        ("analytics project", "analytics reopen", &complete_analytics),
+    ] {
+        let output = fixture.run(&fixture.project_args(
+            project,
+            &batch_args(&generation, report, true),
+        ));
+        assert_eq!(output.status.code(), Some(0), "{project}");
+        let projected = output_json(&output);
+        assert_eq!(projected["status"], "ok");
+        if project == "analytics project" {
+            assert_eq!(projected["totals"]["cost_usd"].as_f64(), Some(1.5777777777770001));
+            for field in ["duration_ms", "ttft_ms"] {
+                assert!(projected["totals"][field].as_f64().unwrap() > 0.0);
+            }
+        }
+        let reopened = fixture.run(&fixture.reopen_args(reopen, report));
+        assert_eq!(reopened.status.code(), Some(0), "{reopen}: {}", String::from_utf8_lossy(&reopened.stderr));
+        assert_eq!(output_json(&reopened)["reopen_status"], "verified");
+    }
+
+    let mut altered: Value =
+        serde_json::from_slice(&fs::read(&complete_analytics).expect("analytics batch"))
+            .expect("analytics batch JSON");
+    let cost = altered["report"]["totals"]["cost_usd"]
+        .as_f64()
+        .expect("analytics total cost");
+    altered["report"]["totals"]["cost_usd"] = json!(cost + 1.0);
+    let tampered = fixture.root.join("tampered-analytics.batch.json");
+    fs::write(&tampered, serde_json::to_vec(&altered).expect("tampered batch JSON"))
+        .expect("write tampered batch");
+    let tampered_output = fixture.run(&fixture.reopen_args("analytics reopen", &tampered));
+    assert_eq!(tampered_output.status.code(), Some(2));
+    assert!(tampered_output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&tampered_output.stderr).contains("digest mismatch"));
+
+    append_blank_line(&fixture.source.join("gamma.jsonl"));
+    let partial_work = fixture.root.join("partial-work.batch.json");
+    let partial_analytics = fixture.root.join("partial-analytics.batch.json");
+    for (project, reopen, report) in [
+        ("work project", "work reopen", &partial_work),
+        ("analytics project", "analytics reopen", &partial_analytics),
+    ] {
+        let output = fixture.run(&fixture.project_args(
+            project,
+            &batch_args(&generation, report, true),
+        ));
+        assert_eq!(output.status.code(), Some(3), "{project}");
+        assert_eq!(output_json(&output)["status"], "partial");
+        let reopened = fixture.run(&fixture.reopen_args(reopen, report));
+        assert_eq!(reopened.status.code(), Some(3), "{reopen}");
+        let verified = output_json(&reopened);
+        assert_eq!(verified["status"], "partial");
+        assert_eq!(verified["source_status"], "partial");
+        assert_eq!(verified["reopen_status"], "verified");
+        assert_eq!(verified["coverage"]["accepted_files"], 2);
+        assert_eq!(verified["coverage"]["skipped_files"], 1);
+    }
+}
+
+#[test]
 fn all_skipped_batches_stay_partial_with_zero_accepted_and_reopen_without_reimport() {
     let fixture = Fixture::new("zero-accepted");
     fixture.standard_journals();
@@ -611,6 +695,7 @@ fn parser_layout_io_and_corrupt_index_errors_are_not_skipped() {
         1,
         1.0,
         10.0,
+        5.0,
         1_000,
     );
     let address_args = vec![
