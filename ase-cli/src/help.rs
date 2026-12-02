@@ -103,7 +103,7 @@ const COMMANDS: &[CommandHelp] = &[
     CommandHelp { path: &["fixture-motif"], summary: "write synthetic motif fixtures below --out" },
     CommandHelp { path: &["fixture-chain"], summary: "write synthetic chain fixtures below --out" },
     CommandHelp { path: &["fixture-tree"], summary: "write synthetic session-tree fixtures below --out" },
-    CommandHelp { path: &["skills"], summary: "install the Agent Skill bundled with this executable" },
+    CommandHelp { path: &["skills"], summary: "install the Agent Skills bundled with this executable" },
     CommandHelp { path: &["audit", "naming"], summary: "audit recorded naming rules and their evidence" },
     CommandHelp { path: &["audit", "delegation"], summary: "audit recorded parentSession delegation links" },
     CommandHelp { path: &["audit", "markers"], summary: "audit verified prose markers without assigning identity" },
@@ -137,7 +137,7 @@ const COMMANDS: &[CommandHelp] = &[
     CommandHelp { path: &["llm", "key", "clear"], summary: "remove the stored credential for a profile" },
     CommandHelp { path: &["llm", "status"], summary: "report redacted profile and credential status" },
     CommandHelp { path: &["llm", "smoke"], summary: "send one fixed synthetic call and report the result" },
-    CommandHelp { path: &["skills", "install"], summary: "install the bundled skill below the current directory" },
+    CommandHelp { path: &["skills", "install"], summary: "install or upgrade the bundled skill set below the current directory" },
 ];
 
 fn summary(path: &[&str]) -> Option<&'static str> {
@@ -587,6 +587,61 @@ mod tests {
                 summaries.insert(entry.summary),
                 "duplicate command summary {:?}",
                 entry.summary
+            );
+        }
+    }
+
+    #[test]
+    fn test_ase_all_description_covers_every_command_path() {
+        let docs = concat!(
+            include_str!("../../skills/ase-all-description/references/routing-and-install.md"),
+            include_str!("../../skills/ase-all-description/references/commands-evidence.md"),
+            include_str!("../../skills/ase-all-description/references/commands-work-analytics.md"),
+            include_str!("../../skills/ase-all-description/references/commands-sharing.md"),
+            include_str!("../../skills/ase-all-description/references/commands-fixtures.md"),
+        );
+        let tree = include_str!("../../skills/ase-all-description/references/command-tree.md");
+        for entry in crate::help::COMMANDS {
+            let path = entry.path.join(" ");
+            let heading = format!("### ase {path}");
+            let block = docs
+                .split("\n### ")
+                .find(|block| block.starts_with(&heading[4..]))
+                .unwrap_or_else(|| panic!("missing entry for ase {path}"));
+            for field in [
+                "- Purpose:",
+                "- Use when:",
+                "- Minimal:",
+                "- Input/output:",
+                "- Scope/side effects:",
+            ] {
+                assert!(
+                    block.contains(field),
+                    "ase {path} is missing {field}"
+                );
+            }
+            assert!(
+                tree.contains(&format!("`ase {path}`")),
+                "ase {path} is missing from the command tree"
+            );
+        }
+        for heading in [
+            "### ase",
+            "### ase --help",
+            "### ase -h",
+            "### ase --version",
+        ] {
+            assert!(docs.lines().any(|line| line.trim_end() == heading), "{heading}");
+        }
+        for block in docs.split("\n### ").skip(1) {
+            let heading = block.lines().next().unwrap_or_default();
+            let path = heading.strip_prefix("ase ").unwrap_or(heading);
+            let known = crate::help::COMMANDS
+                .iter()
+                .any(|entry| entry.path.join(" ") == path);
+            assert!(
+                known || matches!(path, "ase" | "--help" | "-h" | "--version"),
+                "unknown command heading {heading}"
             );
         }
     }
