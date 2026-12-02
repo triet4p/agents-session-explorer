@@ -8,7 +8,7 @@ Mục tiêu: trên journal OMP nguyên bản (không fork, không plugin bắt b
 
 `ase adapter omp-stock labels (--session ID | --file N | --all) --index FILE --generation G` là view quan sát riêng, triển khai ngoài đặc tả claim ba layer bên dưới. View chỉ đọc journal OMP `.jsonl` đã index, giữ từng field/block cùng selector và yêu cầu generation đã publish; `--reopen` ghim lại đúng generation và scope. Tên field/result và stem basename chỉ là observation/candidate: collision abstain, không tạo claim, parent-child link, task identity hay membership. Không quét root/sidecar hoặc đọc Codex; adapter claim legacy, JSON mặc định và schema index không đổi.
 
-Cách dùng và ma trận tương thích: [README](../README.md#observe-omp-labels-without-assigning-identity), [DATA_CONTRACTS](DATA_CONTRACTS.md).
+Cách dùng và ma trận tương thích: [User guide](USER_GUIDE.md#observe-omp-labels-without-assigning-identity), [DATA_CONTRACTS](DATA_CONTRACTS.md).
 
 ## 1. Điểm xuất phát quan sát được
 
@@ -230,4 +230,4 @@ Bảng này là phép tự kiểm tra đặc tả: mỗi ca đi qua đúng bản
 - Ranh giới thành phần và luật phụ thuộc: [STATIC_ARCHITECTURE §1–2](STATIC_ARCHITECTURE.md#target).
 - Mô hình Task/Attempt và resolver hiện hành: [INITIALIZATION §6.3, §8](INITIALIZATION.md#8-task-resolver).
 - Task hiện hành và membership: [PLAN](PLAN.md#lộ-trình-sau-v030), [SCOPE](SCOPE.md#gates), `ase-task/src/lib.rs`, `ase-motif/src/membership.rs`.
-- Reopen hiện hành: [README](../README.md) phần evidence/generation; `ase-postings::block_by_selector`, `ase-cli::cmd_open`.
+- Reopen hiện hành: [User guide](USER_GUIDE.md) phần evidence/generation; `ase-postings::block_by_selector`, `ase-cli::cmd_open`.

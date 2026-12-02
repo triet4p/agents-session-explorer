@@ -3,7 +3,7 @@
 Tài liệu này dành cho một ca tra cứu cục bộ, **chỉ một nguồn**, dùng mã nguồn tag
 [`v0.6.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.6.0)
 trên Windows x64. Nó bổ sung cho
-[quickstart trong README](../README.md#quickstart--first-local-index-on-windows-powershell)
+[quickstart trong README `v0.6.0`](https://github.com/triet4p/agents-session-explorer/blob/v0.6.0/README.md#quickstart--first-local-index-on-windows-powershell)
 và phải đọc cùng [quy trình đồng thuận](CONSENT_PROTOCOL.md). `v0.6.0` là bản
 source prerelease, **không có binary asset**; không thay bằng binary, bản vá hoặc
 công cụ ngoài kế hoạch.
@@ -291,4 +291,4 @@ fixture tổng hợp chỉ chứng minh quy trình.
 - Không có cam kết về hiệu năng, tỷ lệ hit, cỡ mẫu hay nền tảng khác Windows x64;
   không có bằng chứng chặn/giám sát outbound.
 - `v0.6.0` là source-only; mọi lệnh ở đây bám đúng cờ đã có trong tag và
-  [README](../README.md#quickstart--first-local-index-on-windows-powershell).
+  [README `v0.6.0`](https://github.com/triet4p/agents-session-explorer/blob/v0.6.0/README.md#quickstart--first-local-index-on-windows-powershell).
