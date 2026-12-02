@@ -642,6 +642,8 @@ fn print_index_json(
 }
 
 pub(crate) fn index_usage() {
+    crate::help::print_entry_header(&["index"]);
+    outln!();
     outln!(
         "ase index [--layer address|postings|all] [--omp-root DIR]... [--codex-root DIR]\n\
          [--index FILE] [--tool-layer off|metadata|contents] [--fail-before-publish] [--json]\n\

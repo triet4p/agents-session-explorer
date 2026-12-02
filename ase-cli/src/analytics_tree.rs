@@ -56,6 +56,8 @@ const TREE_ANALYTICS_USAGE: &str =
      unresolved candidates stay conservative; wrong pin exits 4)";
 
 pub(crate) fn tree_usage() {
+    crate::help::print_entry_header(&["analytics", "tree"]);
+    crate::cli_output::outln!();
     crate::cli_output::outln!("{TREE_ANALYTICS_USAGE}");
 }
 

@@ -37,6 +37,10 @@ pub fn run(args: &[String]) -> Result<()> {
 }
 
 pub(crate) fn usage() {
+    crate::help::print_entry_header(&["judge"]);
+    outln!();
+    crate::help::print_children(&["judge"]);
+    outln!();
     outln!(
         "ase judge run --root DIR --manifest FILE --units FILE --private FILE\n\
          \x20           --store FILE [--scope primary|unknown|all] [--only-ordinal N]...\n\

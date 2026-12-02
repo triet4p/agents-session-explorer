@@ -562,7 +562,9 @@ runs, so rebuilding will not reproduce the release digest.
 
 ## Command map
 
-`ase --help` prints the full grammar. The main areas are:
+`ase --help` lists the top-level commands with a one-line description; each
+group lists its own commands, and `ase <command> --help` explains that command's
+scope and options. The main areas are:
 
 | Area | Commands and purpose |
 |---|---|
@@ -576,6 +578,7 @@ runs, so rebuilding will not reproduce the release digest.
 | Evidence exchange | `ase export motif:<id>` (repeatable `--address 'PROJECT\|TASK'`, JSON `--addresses FILE`), `ase verify <bundle>`, `ase import verdicts`, `ase join skill-gap` move path-free evidence bundles without shipping source paths. |
 | Optional model layer | `ase judge`, `ase llm` run offline evaluation against a local runner or an explicitly configured API profile. |
 | Fixtures | `ase fixture`, `ase fixture-*` write synthetic journals for every layer; they contain no real transcript text. |
+| Agent skills | `ase skills install` writes the embedded Agent Skill to `.agents/skills/ase-session-evidence` under the current directory. The payload is embedded in the executable, reinstall is a no-op, and existing or conflicting data is refused rather than overwritten. See [Agent skills](AGENT_SKILLS.md). |
 
 Run any subcommand with `--help` for its exact flags, for example
 `ase work --help` or `ase judge --help`.
@@ -933,6 +936,24 @@ is required to reopen its evidence.
   instead of editing the old pin. Saved flag arrays that point straight at an
   address still open only that address while it exists.
 
+## Agent skills
+
+The executable carries one Agent Skills package for agents that query an
+`ase` index. Install it from the project directory where the agent should find
+it:
+
+```text
+ase skills install
+```
+
+It writes only `.agents/skills/ase-session-evidence` below the current working
+directory; no parent repository, home directory, profile, session, index or
+network is read. Re-running against the same payload reports
+`already_installed` and writes nothing. Existing edited files, extra entries,
+type and case conflicts, and symlink/junction destinations fail with a nonzero
+exit and are left untouched. See [Agent skills](AGENT_SKILLS.md) for the
+discovery caveat, removal steps and path rules.
+
 ## Safety and privacy defaults
 
 - Session roots are never discovered implicitly when you pass any `--omp-root` or
@@ -976,6 +997,7 @@ removing `ase`.
 - [Scope and gates](SCOPE.md) — supported behavior, non-goals, layer boundaries.
 - [Data contracts](DATA_CONTRACTS.md) — provenance, coordinates, derived data.
 - [Static architecture](STATIC_ARCHITECTURE.md) — components and data flow.
+- [Agent skills](AGENT_SKILLS.md) — embedded skill discovery, install, conflicts and removal.
 - [Use cases and requirements](USE_CASE.md) — user workflows and acceptance criteria.
 - [Windows binary assessment](WINDOWS_BINARY_ASSESSMENT.md) — build provenance,
   runtime inventory, verification record and known untested limits.

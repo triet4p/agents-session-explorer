@@ -25,6 +25,8 @@ fn conflicting_text_flag(args: &[String]) -> Option<&'static str> {
 }
 
 pub(crate) fn search_usage() {
+    crate::help::print_entry_header(&["search"]);
+    outln!();
     outln!(
         "ase search <QUERY> [--index FILE] [--phrase] [--top-k N] [--text]\n\
          [--explain] [--open-args] [--json]\n\

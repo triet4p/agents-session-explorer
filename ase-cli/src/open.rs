@@ -47,6 +47,8 @@ fn open_usage_text() -> &'static str {
 }
 
 pub(crate) fn open_usage() {
+    crate::help::print_entry_header(&["open"]);
+    outln!();
     outln!("{}", open_usage_text());
 }
 

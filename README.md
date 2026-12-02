@@ -51,6 +51,7 @@ A search hit alone is unverified. Treat it as verified only when `open` reports 
 ## Further reading
 
 - [User guide](docs/USER_GUIDE.md) — installation and source builds, detailed examples, command overview, identity and analytics, evidence exchange, and privacy boundaries.
+- [Agent skills](docs/AGENT_SKILLS.md) — install the bundled `ase` workflow skill with `ase skills install` and point an agent at it.
 - [Participant pilot guide](docs/PARTICIPANT_PILOT_GUIDE.md) — historical `v0.6.0` source-only pilot procedure and consent gates.
 - [Data contracts](docs/DATA_CONTRACTS.md) — address, generation, provenance and derived-data contracts.
 - [Windows binary assessment](docs/WINDOWS_BINARY_ASSESSMENT.md) — release-specific build evidence and limitations.

@@ -33,6 +33,10 @@ fn analytics_project_of_tree(tree_relpath: &str) -> Option<String> {
 // -------------------------------------------------------- runtime analytics
 
 pub(crate) fn analytics_usage() {
+    crate::help::print_entry_header(&["analytics"]);
+    outln!();
+    crate::help::print_children(&["analytics"]);
+    outln!();
     outln!(
         "ase analytics project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--report REPORT.json] [--limit N] [--layout collection|direct] [--json]\n\
@@ -41,7 +45,7 @@ pub(crate) fn analytics_usage() {
          [--start ISO --end ISO] [--layout collection|direct]\n\
          [--skip-stale-files --batch-report REPORT.json] [--json]\n\
          (summary is bounded; skipped files require the reopenable batch report)\n\
-         ase analytics session (--session ID | --file N) [--leaf ENTRY_ID]\n\
+         ase analytics session (--session ID | --file N) [--leaf ENTRY_ID] [--index FILE]\n\
          [--omp-root DIR] [--out ROW.json] [--json]\n\
          ase analytics tree --session ID [--index FILE] [--generation G]\n\
          [--omp-root DIR]... [--view legacy|scope-aware] [--start ISO --end ISO]\n\

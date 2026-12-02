@@ -36,6 +36,10 @@ pub fn run(args: &[String]) -> Result<()> {
 }
 
 pub(crate) fn llm_usage() {
+    crate::help::print_entry_header(&["llm"]);
+    outln!();
+    crate::help::print_children(&["llm"]);
+    outln!();
     outln!(
         "ase llm config [--json] [--profile NAME]\n\
          ase llm config set --profile NAME --provider NAME\n\

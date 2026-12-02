@@ -43,6 +43,22 @@ const CHAIN_USAGE: &str = "ase chain from-open --event N --selector S --generati
      assignment, dispatch, motif cohort or work-delta membership)";
 
 pub(crate) fn chain_usage() {
+    crate::help::print_entry_header(&["chain"]);
+    crate::cli_output::outln!();
+    crate::help::print_children(&["chain"]);
+    crate::cli_output::outln!();
+    crate::cli_output::outln!("{CHAIN_USAGE}");
+}
+
+pub(crate) fn chain_from_open_usage() {
+    crate::help::print_entry_header(&["chain", "from-open"]);
+    crate::cli_output::outln!();
+    crate::cli_output::outln!("{CHAIN_USAGE}");
+}
+
+pub(crate) fn chain_session_usage() {
+    crate::help::print_entry_header(&["chain", "session"]);
+    crate::cli_output::outln!();
     crate::cli_output::outln!("{CHAIN_USAGE}");
 }
 

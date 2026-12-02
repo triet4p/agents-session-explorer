@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `ase skills install`, which writes the bundled Agent Skill to `.agents/skills/ase-session-evidence` below the current working directory. The payload is embedded in `ase.exe`, so no checkout, home directory, profile, session, index, or network is read. Reinstalling identical files reports `already_installed` without rewriting; edited, missing, extra, mis-typed, case-conflicting, or reparse-point destinations fail with a nonzero exit and are left unchanged. See [docs/AGENT_SKILLS.md](docs/AGENT_SKILLS.md).
+- Added a one-line description for every command in root and group help, plus the same summary at the top of each command's own help, including `skills` and previously undocumented fixture help.
+
+### Changed
+
+- `ase --help` now lists the command tree with short descriptions instead of printing every synopsis. Each group lists its own commands; `ase <command> --help` keeps the full grammar and scope notes. Documented options now match the parser for `bench-search` (`--favour`), `work project`/`analytics project` (`--skip-stale-files` with `--batch-report`), `work reopen`/`analytics reopen` (batch reports), and session `--index`/`--json`. No parser, flag, default, schema, data output, or exit code changed.
+
 ## [0.13.1] - 2026-12-02
 
 ### Fixed

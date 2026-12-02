@@ -29,6 +29,8 @@ fn conflicting_text_flag(args: &[String]) -> Option<&'static str> {
 }
 
 pub(crate) fn search_tool_usage() {
+    crate::help::print_entry_header(&["search-tool"]);
+    outln!();
     outln!(
         "ase search-tool <QUERY> [--index FILE] [--phrase] [--top-k N] [--text] [--explain] [--json]\n\
          Query only the selected, validated tool postings artifact: no raw scan, no source tree walk,\n\

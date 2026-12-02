@@ -27,6 +27,10 @@ use crate::index_scope::{self, IndexedJournals};
 use crate::show::unique_session;
 
 pub(crate) fn work_usage() {
+    crate::help::print_entry_header(&["work"]);
+    outln!();
+    crate::help::print_children(&["work"]);
+    outln!();
     outln!(
         "ase work project [--index FILE] [--omp-root DIR]... [--start ISO --end ISO]\n\
          [--out ROWS.jsonl] [--limit N] [--layout collection|direct] [--json]\n\
@@ -34,7 +38,7 @@ pub(crate) fn work_usage() {
          (journals come from the index; recorded publication roots set the scope,\n\
          --omp-root only narrows it; --layout selects a layout when evidence is mixed,\n\
          and no env/home source is read; skipped files need the reopenable batch report)\n\
-         ase work session (--session ID | --file N) [--leaf ENTRY_ID] [--omp-root DIR]\n\
+         ase work session (--session ID | --file N) [--leaf ENTRY_ID] [--index FILE] [--omp-root DIR]\n\
          [--generation G] [--out PROJECTION.json] [--json]\n\
          ase work reopen PROJECTION.json|BATCH.json [--index FILE] [--json]\n\
          ase work delta --task TOKEN [--project PROJECT] --before CHILD_SESSION_ID\n\
