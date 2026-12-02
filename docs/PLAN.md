@@ -2,23 +2,23 @@
 
 `agents-session-explorer` là CLI cục bộ để tìm, tái dựng và đối chiếu phiên OMP/Codex từ bằng chứng có thể mở lại. [Phạm vi và gate](SCOPE.md#gates) · [Lộ trình gốc](INITIALIZATION.md#13-lộ-trình).
 
-## Sprint 19 — mục tiêu v1.0.0
+## Sprint 19 đã phát hành
 
-**[Sprint 19 — Agent Skills theo tình huống và bộ cài Windows](sprint-plans/sprint-19.md) — chưa bắt đầu.** Hai mốc theo thứ tự:
+**[Sprint 19 — Agent Skills theo tình huống và bộ cài Windows](sprint-plans/sprint-19.md) — hoàn tất.** [`v1.0.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v1.0.0) phát hành từ commit `44023297e42f8a77da680f9f06add1f66852d443`.
 
-- [ ] Bộ Agent Skills cục bộ theo tình huống, có `ase-all-description` bao quát CLI và cài/nâng cấp an toàn qua `ase skills install`.
-- [ ] Một installer Windows x64 thay ZIP: xin quyền admin để thêm PATH hệ thống, chạy `ase` trong PowerShell mới, giữ dữ liệu và PATH ngoài phạm vi khi nâng cấp/gỡ. Gói mang sẵn skill của mốc trước.
+- [x] Bộ Agent Skills cục bộ theo tình huống, có `ase-all-description` bao quát CLI và cài/nâng cấp an toàn qua `ase skills install`.
+- [x] Installer Windows x64 thay ZIP; kiểm UAC, PATH và lifecycle trên máy build, cùng fixture và payload skills. Installer unsigned.
 
-Nghiệm thu trên fixture và máy build Windows hiện có. Phát hành `v1.0.0` chỉ từ worktree sạch, sau khi có các quyền tương ứng và kiểm đúng artifact cuối.
+Worktree sạch tại mốc phát hành; cập nhật trạng thái này nằm trong commit tài liệu sau release, không đổi tag.
 
 ## Sprint 18 hoàn tất
 
-**[Sprint 18 — Tài liệu nhập môn, trợ giúp CLI và Agent Skills](sprint-plans/sprint-18.md) — hoàn tất, chưa phát hành.** Tiếp nối bản công khai [`v0.13.1`](https://github.com/triet4p/agents-session-explorer/releases/tag/v0.13.1):
+**[Sprint 18 — Tài liệu nhập môn, trợ giúp CLI và Agent Skills](sprint-plans/sprint-18.md) — hoàn tất, phát hành trong [`v1.0.0`](https://github.com/triet4p/agents-session-explorer/releases/tag/v1.0.0).**
 
 - [x] **ASE-S18-T1:** README ngắn để bắt đầu; hướng dẫn chi tiết trong tài liệu riêng và liên kết được đồng bộ.
 - [x] **ASE-S18-T2:** mô tả các entry CLI; giao Agent Skill và `ase skills install` cài cục bộ.
 
-Nghiệm thu bằng fixture và máy build Windows hiện có. Các thay đổi đã được push, chưa phát hành; mục tiêu `v1.0.0` thuộc Sprint 19.
+Nghiệm thu bằng fixture và máy build Windows hiện có; các thay đổi được phát hành cùng Sprint 19.
 
 ## Sprint 17 đã phát hành
 
