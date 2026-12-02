@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-02
+
 ### Added
 
 - Added six bundled Agent Skills for evidence lookup, work tracing, scope reporting, pattern cohorts, evidence sharing, and a complete CLI command map. `ase skills install` writes the whole set below `<cwd>/.agents/skills`, reports the set and each skill as installed, upgraded, already installed, or removed (`--json` included), and reads no checkout, home directory, profile, session, index, or network. Identical bytes are a no-op. A known earlier install upgrades in place after every owned file is verified by size and SHA-256: obsolete bundled files and skills are removed, while user skills, edited or extra files, case conflicts, wrong path types, reparse points, and unverifiable directories are left untouched with a nonzero exit before any write. A mid-run error restores the previous owned directories. See [docs/AGENT_SKILLS.md](docs/AGENT_SKILLS.md).
