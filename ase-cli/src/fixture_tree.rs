@@ -283,11 +283,11 @@ mod tests {
     #[test]
     fn test_oracle_children_keep_the_fixture_cost_shape() {
         let rows = oracle_child();
-        assert_eq!(rows.len(), 16);
+        assert_eq!(rows.len(), 15);
         assert_eq!(rows[1]["id"], "cu1");
         assert_eq!(rows[2]["id"], "shared-prefix-1");
-        assert_eq!(rows[13]["id"], "child-11");
-        assert_eq!(rows[14]["message"]["usage"]["cost"]["total"], 0.0);
-        assert!(rows[15]["message"]["usage"]["cost"].get("total").is_none());
+        assert_eq!(rows[12]["id"], "child-11");
+        assert_eq!(rows[13]["message"]["usage"]["cost"]["total"], 0.0);
+        assert!(rows[14]["message"]["usage"]["cost"].get("total").is_none());
     }
 }
